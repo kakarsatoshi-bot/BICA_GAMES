@@ -1455,3 +1455,7 @@ tr.vx-jump td, tr.vx-jump th { border-top: 3px double #888 !important; }
 .vx-dd { right: 2px; bottom: 2px; }
 .vx-fixed td.vx-wrap .vx-c { white-space: normal; }
 .vx-grid td:has(> .vx-dd) { padding-right: 16px; }
+/* 点検での なおし：余白を変えても 紙の大きさは同じに見せる・ページ番号と すかしを 見やすく */
+.vp-narrow, .vp-wide { min-height: 8.5em; }
+.vp-footer { font-size: .9em; color: #222; }
+.vp-wm { font-size: 2.6em; color: rgba(0,0,0,.3); left: 0; right: 0; top: 0; bottom: 0; }
