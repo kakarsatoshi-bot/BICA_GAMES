@@ -1441,3 +1441,10 @@ tr.vx-jump td, tr.vx-jump th { border-top: 3px double #888 !important; }
   .vx-tabs { font-size: 9px; }
   .vis-note { font-size: 12px; }
 }
+.vp-port { aspect-ratio: 1 / 1.3; width: 62%; margin: 0 auto; }
+.vp-land { aspect-ratio: 1.3 / 1; width: 100%; }
+.vp-change { position: relative; box-shadow: none; }
+.vp-change::after { content: ""; position: absolute; left: -9px; top: 0; bottom: 0; width: 2px; background: #555; }
+.vr-fx-shadow { text-shadow: 2px 2px 2px rgba(0,0,0,.45); }
+.vr-fx-glow { text-shadow: 0 0 3px #48a8ff, 0 0 6px #48a8ff; }
+.vr-fx-outline { color: #fff; -webkit-text-stroke: 1px #1f5fbf; }

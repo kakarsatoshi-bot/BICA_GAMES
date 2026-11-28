@@ -14,15 +14,15 @@
  *  run    { t, b, i, u: true|"double", ucolor, strike, color, hl, size, sel,
  *           sub, sup（下付き・上付き）, ruby: "よみ", boten（傍点）, enclose: "circle"|"square"（囲い文字）,
  *           dist: N（N 文字分の はばに 均等割り付け）, cursor（文字カーソル）, link（青い下線のリンク）,
- *           comment: "コメント"（右の余白に 吹き出し） }
+ *           comment: "コメント"（右の余白に 吹き出し）, effect: "shadow"|"glow"|"outline"（文字の効果） }
  *         文字の中の "\t" はタブ、全角スペースは そのまま。page.marks のとき ¶ □ → を見せる
  *  表     { table: { rows: [[cell, ...], ...], style: "plain"|"banded", head: true（1行目を見出しに） } }
  *         cell は "文字" か { t, cs, rs（結合）, sel, fill, color, b, align }
  *  画像   { img: { label: "🏫", w: 6, h: 4（文字数）, wrap: "inline"|"square", crop: true（切り取りの わく） }, t: "回りこむ文字" }
  *  図形   { shapes: [{ type: "rect"|"circle", x, y, w, h（文字数）, color, sel, label }], h: 高さ }
- *  そのほか { caption: "図 1 …" }、{ pagebreak: true }（改ページの しるし）、{ newpage: true }（ここから次の紙）、
+ *  そのほか { caption: "図 1 …", align }、{ pagebreak: true }（改ページの しるし）、{ newpage: true }（ここから次の紙）、
  *          { dialog: {...} }、{ panel: {...} }、{ note: "図の下の説明" }
- *  ページ（vis.page / vis.pageBefore）{ orient: "landscape", cols: 2, margin: "narrow", footer: "- 1 -"（各ページの下）,
+ *  ページ（vis.page / vis.pageBefore）{ orient: "portrait"|"landscape"（紙の形が たて長・横長になる）, cols: 2, margin: "narrow", footer: "- 1 -"（各ページの下）,
  *          watermark: "社外秘", lineNumbers: true, marks: true（編集記号） }
  *
  * ── Excel の図 ───────────────────────────────────────────
@@ -120,6 +120,7 @@ var Vis = (function () {
     if (r.size) s.classList.add("vs-" + r.size);
     if (r.sel) s.classList.add("vr-sel");
     if (r.link) s.classList.add("vr-link");
+    if (r.effect) s.classList.add("vr-fx-" + r.effect);   /* 文字の効果：shadow（影）・glow（光彩）・outline（輪郭） */
     if (r.cursor) el("span", "vr-cursor", null, parent);
     if (r.comment) {
       s.classList.add("vr-commented");
@@ -193,7 +194,7 @@ var Vis = (function () {
     function newPage() {
       pg = el("div", "vp-page", null, holder);
       if (page.cols) { pg.style.columnCount = page.cols; pg.classList.add("vp-cols"); }
-      if (page.orient === "landscape") pg.classList.add("vp-land");
+      if (page.orient) pg.classList.add(page.orient === "landscape" ? "vp-land" : "vp-port");
       if (page.margin === "narrow") pg.classList.add("vp-narrow");
       if (page.margin === "wide") pg.classList.add("vp-wide");
       if (page.lineNumbers) pg.classList.add("vp-lnpage");
@@ -206,7 +207,7 @@ var Vis = (function () {
       if (b.table) wTable(b.table, pg);
       else if (b.img) wImg(b, pg);
       else if (b.shapes) wShapes(b, pg);
-      else if (b.caption) el("div", "vp-caption", b.caption, pg);
+      else if (b.caption) { var cp = el("div", "vp-caption", b.caption, pg); if (b.align) cp.style.textAlign = b.align; }
       else if (b.pagebreak) el("div", "vp-pbreak", "………… 改ページ …………", pg);
       else if (b.dialog) dialog(b.dialog, holder);
       else if (b.panel) sidePanel(b.panel, holder);
