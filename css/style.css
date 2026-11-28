@@ -1453,3 +1453,5 @@ tr.vx-jump td, tr.vx-jump th { border-top: 3px double #888 !important; }
 .vx-formula { white-space: normal; word-break: break-all; }
 .vx-fixed td .vx-c { white-space: nowrap; }
 .vx-dd { right: 2px; bottom: 2px; }
+.vx-fixed td.vx-wrap .vx-c { white-space: normal; }
+.vx-grid td:has(> .vx-dd) { padding-right: 16px; }
