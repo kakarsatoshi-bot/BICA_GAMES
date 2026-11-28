@@ -23,19 +23,22 @@
  *  そのほか { caption: "図 1 …", align }、{ pagebreak: true }（改ページの しるし）、{ newpage: true }（ここから次の紙）、
  *          { dialog: {...} }、{ panel: {...} }、{ note: "図の下の説明" }
  *  ページ（vis.page / vis.pageBefore）{ orient: "portrait"|"landscape"（紙の形が たて長・横長になる）, cols: 2, colLine: true（段の境界線。既定は なし）, margin: "narrow", footer: "- 1 -"（各ページの下）,
- *          watermark: "社外秘", lineNumbers: true, marks: true（編集記号）, app: "Excel"（右上の名前。既定 "Word"、"" で出さない） }
+ *          watermark: "社外秘", lineNumbers: true, marks: true（編集記号）, app: "Excel"（右上の名前。既定 "Word"、"" で出さない）,
+ *          size: "A3"|"A4"|"B5"（用紙の大きさ）, footerFormat: "roman"（i, ii, iii…）, footerStart: 1, header: "上の余白の文字" }
+ *          ページごとに変えるときは { newpage: true, orient, size } と書く
+ *  段落の list: "bullet" のとき bullet: "◆" で記号を変えられる。list: "number" のとき start: 5 で開始番号を変えられる
  *
  * ── Excel の図 ───────────────────────────────────────────
  *  { cells: [[...], ...]（A1 から）, fx: "数式バー", name: "名前ボックス（省略で active）", active: "B5", sel: "B2:B4"（"A1,C3" で飛び飛び）,
  *    fmt: { "B2:B4": { b, i, u, fill, color, align, border, wrap（折り返して行が高くなる）, spill（右のセルへ はみ出す）,
- *                      clip（右に値があって 切れて見える）, bar: 0〜1（データバー）, copy（コピーの点線）, dropdown（セルの ▼） } },
+ *                      clip（右に値があって 切れて見える）, bar: 0〜1（データバー）, copy（コピーの点線）, dropdown（セルの ▼）, note: true|"メモの文"（右上の赤い三角。文を書くと ふきだしも出す） } },
  *    ※ セル番地（active・sel・fmt など）は「上から何行目か」で数える。rowNums で行番号を飛ばしても、番地は 1,2,3… のまま。
  *      数式バーの左に 本当の番地を出したいときは name に書く。
  *    colw: [文字数, ...], rowNums: [1, 2, 4, 6]（行番号。飛びがあると フィルター中の青い番号）, filter: true（1行目に ▼）,
  *    merge: ["A1:D1"], freeze: 1（この行の下に 固定の線）, circles: ["B3"]（無効データの 赤い だ円）,
  *    tabs: ["Sheet1", "Sheet2"], tab: 0（えらんでいる見出し）, tabColors: { "0": "red" },
  *    chart: { type: "bar"|"line"|"combo", labels: [...], series: [{ name, data: [...], type: "bar"|"line", axis2: true, dash: true }],
- *             dataLabels: true, title: "…", only: true（グラフシート：表を出さない）, axis2Unit: "%"（第2軸の単位）, max / max2（目もりの最大） },
+ *             dataLabels: true, title: "…", only: true（グラフシート：表を出さない）, axis2Unit: "%"（第2軸の単位）, max / max2（目もりの最大）, legend: "top"|"right"|"bottom"（凡例の位置） },
  *    spark: { "F2": [3, 5, 2, 6] }（セルの中の小さな折れ線）,
  *    dialog: { title, text, icon: "×"|"!"|"?", buttons: ["再試行", "キャンセル"], list: [...] },
  *    panel: { title, items: ["東京", "大阪"], on: ["東京"] }（スライサー・作業ウィンドウ など、表の右に出す）,
@@ -146,7 +149,7 @@ var Vis = (function () {
     if (p.change) d.classList.add("vp-change");
     if (ctx.lineNumbers) { ctx.line++; d.setAttribute("data-ln", ctx.line); d.classList.add("vp-ln"); }
     if (p.list) {
-      ctx.n = p.list === "number" ? ctx.n + 1 : 0;
+      ctx.n = p.list === "number" ? (p.start ? p.start : ctx.n + 1) : 0;
       el("span", "vp-mark", p.list === "number" ? ctx.n + "." : (p.bullet || "●"), d);
     } else ctx.n = 0;
     var runs = p.runs || [{ t: p.t || "", b: p.b, i: p.i, u: p.u, strike: p.strike, sel: p.sel, color: p.color, hl: p.hl }];
@@ -189,16 +192,24 @@ var Vis = (function () {
       e.style.background = col(s.color || "#7ab0f0");
     });
   }
+  function roman(n) {
+    var m = [[10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]], out = "";
+    m.forEach(function (x) { while (n >= x[0]) { out += x[1]; n -= x[0]; } });
+    return out;
+  }
   function wordPages(blocks, page) {
     page = page || {};
     var holder = el("div", "vp-pages");
     var pg, pages = [];
     var ctx = { n: 0, marks: !!page.marks, lineNumbers: !!page.lineNumbers, line: 0, comments: [] };
-    function newPage() {
+    function newPage(over) {
+      over = over || {};
       pg = el("div", "vp-page", null, holder);
+      var orient = over.orient || page.orient, size = over.size || page.size;
+      if (size) pg.classList.add("vp-size-" + size);   /* 用紙サイズ：A3・A4・B5 など（大きさの ちがいを見せる） */
       pg.setAttribute("data-app", page.app !== undefined ? page.app : "Word");   /* 右上の名前。印刷プレビューなどは app: "Excel"、出さないなら "" */
       if (page.cols) { pg.style.columnCount = page.cols; pg.classList.add("vp-cols"); if (page.colLine) pg.classList.add("vp-colline"); }
-      if (page.orient) pg.classList.add(page.orient === "landscape" ? "vp-land" : "vp-port");
+      if (orient) pg.classList.add(orient === "landscape" ? "vp-land" : "vp-port");
       if (page.margin === "narrow") pg.classList.add("vp-narrow");
       if (page.margin === "wide") pg.classList.add("vp-wide");
       if (page.lineNumbers) pg.classList.add("vp-lnpage");
@@ -207,7 +218,7 @@ var Vis = (function () {
     }
     newPage();
     (blocks || []).forEach(function (b) {
-      if (b.newpage) { newPage(); return; }
+      if (b.newpage) { newPage(b); return; }   /* { newpage: true, orient: "landscape", size: "A3" } でページごとに変えられる */
       if (b.table) wTable(b.table, pg);
       else if (b.img) wImg(b, pg);
       else if (b.shapes) wShapes(b, pg);
@@ -219,7 +230,9 @@ var Vis = (function () {
       else para(b, pg, ctx);
     });
     pages.forEach(function (p, i) {
-      if (page.footer) el("div", "vp-footer", String(page.footer).replace("#", i + 1), p);
+      var num = page.footerStart ? page.footerStart + i : i + 1;
+      if (page.footer) el("div", "vp-footer", String(page.footer).replace("#", page.footerFormat === "roman" ? roman(num) : num), p);
+      if (page.header) el("div", "vp-header", String(page.header).replace("#", num), p).parentNode.insertBefore(p.lastChild, p.firstChild);
     });
     if (ctx.comments.length) {
       pages[0].classList.add("vp-hascomment");
@@ -249,7 +262,9 @@ var Vis = (function () {
   }
   function chartSvg(ch) {
     var hasLegend = ch.series.length > 1 || ch.legend;
-    var W = 320, H = 170, L = 34, R = ch.series.some(function (s) { return s.axis2; }) ? 38 : 10, T = (ch.title ? 22 : 10) + (hasLegend ? 12 : 0), B = 18;
+    var legPos = typeof ch.legend === "string" ? ch.legend : "top";   /* 凡例の位置：top（既定）・right・bottom */
+    var W = 320, H = 170, L = 34, R = (ch.series.some(function (s) { return s.axis2; }) ? 38 : 10) + (hasLegend && legPos === "right" ? 60 : 0),
+      T = (ch.title ? 22 : 10) + (hasLegend && legPos === "top" ? 12 : 0), B = 18 + (hasLegend && legPos === "bottom" ? 12 : 0);
     var pw = W - L - R, ph = H - T - B, n = ch.labels.length;
     var main = ch.series.filter(function (s) { return !s.axis2; }), sec = ch.series.filter(function (s) { return s.axis2; });
     function maxOf(list) { var m = 0; list.forEach(function (s) { s.data.forEach(function (v) { if (v > m) m = v; }); }); return m || 1; }
@@ -272,7 +287,7 @@ var Vis = (function () {
     var bars = ch.series.filter(function (s) { return (s.type || ch.type) === "bar"; });
     var slot = pw / n, bw = Math.min(26, slot * 0.7 / Math.max(1, bars.length));
     ch.labels.forEach(function (lb, i) {
-      out.push('<text x="' + (L + slot * (i + 0.5)) + '" y="' + (H - 5) + '" text-anchor="middle" font-size="9" fill="#444">' + lb + "</text>");
+      out.push('<text x="' + (L + slot * (i + 0.5)) + '" y="' + (T + ph + 13) + '" text-anchor="middle" font-size="9" fill="#444">' + lb + "</text>");
     });
     ch.series.forEach(function (s, si) {
       var color = s.color || palette[si % palette.length], mx = s.axis2 ? m2 : m1;
@@ -292,11 +307,12 @@ var Vis = (function () {
       }
     });
     if (hasLegend) {
-      var lx = L, ly = (ch.title ? 22 : 4);
+      var lx = L, ly = legPos === "bottom" ? H - 10 : (ch.title ? 22 : 4);
+      if (legPos === "right") { lx = W - 66; ly = T + 10; }
       ch.series.forEach(function (s, si) {
         var color = s.color || palette[si % palette.length];
         out.push('<rect x="' + lx + '" y="' + (ly + 1) + '" width="8" height="6" fill="' + color + '"/><text x="' + (lx + 11) + '" y="' + (ly + 7) + '" font-size="9" fill="#444">' + (s.name || "") + "</text>");
-        lx += 16 + (s.name || "").length * 9;
+        if (legPos === "right") ly += 14; else lx += 16 + (s.name || "").length * 9;
       });
     }
     out.push("</svg>");
@@ -361,6 +377,7 @@ var Vis = (function () {
             if (f.clip) td.classList.add("vx-clip");
             if (f.copy) td.classList.add("vx-copy");
             if (f.dropdown) el("span", "vx-filter vx-dd", "▼", td);
+            if (f.note) { el("span", "vx-note-mark", null, td); if (typeof f.note === "string") el("span", "vx-note-pop", f.note, td); }
             if (f.bar !== undefined) td.style.backgroundImage = "linear-gradient(90deg, #6fa8dc " + Math.round(f.bar * 100) + "%, transparent " + Math.round(f.bar * 100) + "%)";
           });
           if (sh.sel && inRange(sh.sel, c, ri + 1)) td.classList.add("vx-sel");
