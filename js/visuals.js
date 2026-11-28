@@ -23,20 +23,23 @@
  *  そのほか { caption: "図 1 …", align }、{ pagebreak: true }（改ページの しるし）、{ newpage: true }（ここから次の紙）、
  *          { dialog: {...} }、{ panel: {...} }、{ note: "図の下の説明" }
  *  ページ（vis.page / vis.pageBefore）{ orient: "portrait"|"landscape"（紙の形が たて長・横長になる）, cols: 2, margin: "narrow", footer: "- 1 -"（各ページの下）,
- *          watermark: "社外秘", lineNumbers: true, marks: true（編集記号） }
+ *          watermark: "社外秘", lineNumbers: true, marks: true（編集記号）, app: "Excel"（右上の名前。既定 "Word"、"" で出さない） }
  *
  * ── Excel の図 ───────────────────────────────────────────
  *  { cells: [[...], ...]（A1 から）, fx: "数式バー", name: "名前ボックス（省略で active）", active: "B5", sel: "B2:B4"（"A1,C3" で飛び飛び）,
  *    fmt: { "B2:B4": { b, i, u, fill, color, align, border, wrap（折り返して行が高くなる）, spill（右のセルへ はみ出す）,
- *                      clip（右に値があって 切れて見える）, bar: 0〜1（データバー）, copy（コピーの点線） } },
+ *                      clip（右に値があって 切れて見える）, bar: 0〜1（データバー）, copy（コピーの点線）, dropdown（セルの ▼） } },
+ *    ※ セル番地（active・sel・fmt など）は「上から何行目か」で数える。rowNums で行番号を飛ばしても、番地は 1,2,3… のまま。
+ *      数式バーの左に 本当の番地を出したいときは name に書く。
  *    colw: [文字数, ...], rowNums: [1, 2, 4, 6]（行番号。飛びがあると フィルター中の青い番号）, filter: true（1行目に ▼）,
  *    merge: ["A1:D1"], freeze: 1（この行の下に 固定の線）, circles: ["B3"]（無効データの 赤い だ円）,
  *    tabs: ["Sheet1", "Sheet2"], tab: 0（えらんでいる見出し）, tabColors: { "0": "red" },
  *    chart: { type: "bar"|"line"|"combo", labels: [...], series: [{ name, data: [...], type: "bar"|"line", axis2: true, dash: true }],
- *             dataLabels: true, title: "…", only: true（グラフシート：表を出さない） },
+ *             dataLabels: true, title: "…", only: true（グラフシート：表を出さない）, axis2Unit: "%"（第2軸の単位）, max / max2（目もりの最大） },
  *    spark: { "F2": [3, 5, 2, 6] }（セルの中の小さな折れ線）,
  *    dialog: { title, text, icon: "×"|"!"|"?", buttons: ["再試行", "キャンセル"], list: [...] },
  *    panel: { title, items: ["東京", "大阪"], on: ["東京"] }（スライサー・作業ウィンドウ など、表の右に出す）,
+ *    arrows: [{ from: "B2:B4", to: "B5" }]（青い点から矢印：参照元のトレース など）, ranges: [{ ref: "B2:B4", color: "blue" }]（範囲の わく）,
  *    note: "図の下の説明" }
  * ========================================================= */
 var Vis = (function () {
@@ -193,6 +196,7 @@ var Vis = (function () {
     var ctx = { n: 0, marks: !!page.marks, lineNumbers: !!page.lineNumbers, line: 0, comments: [] };
     function newPage() {
       pg = el("div", "vp-page", null, holder);
+      pg.setAttribute("data-app", page.app !== undefined ? page.app : "Word");   /* 右上の名前。印刷プレビューなどは app: "Excel"、出さないなら "" */
       if (page.cols) { pg.style.columnCount = page.cols; pg.classList.add("vp-cols"); }
       if (page.orient) pg.classList.add(page.orient === "landscape" ? "vp-land" : "vp-port");
       if (page.margin === "narrow") pg.classList.add("vp-narrow");
@@ -244,11 +248,17 @@ var Vis = (function () {
     return '<svg class="vx-spark" viewBox="0 0 ' + w + " " + h + '" width="' + w + '" height="' + h + '"><polyline fill="none" stroke="#2b6cb0" stroke-width="1.5" points="' + pts + '"/></svg>';
   }
   function chartSvg(ch) {
-    var W = 320, H = 170, L = 34, R = ch.series.some(function (s) { return s.axis2; }) ? 34 : 10, T = ch.title ? 22 : 10, B = 26;
+    var hasLegend = ch.series.length > 1 || ch.legend;
+    var W = 320, H = 170, L = 34, R = ch.series.some(function (s) { return s.axis2; }) ? 38 : 10, T = (ch.title ? 22 : 10) + (hasLegend ? 12 : 0), B = 18;
     var pw = W - L - R, ph = H - T - B, n = ch.labels.length;
     var main = ch.series.filter(function (s) { return !s.axis2; }), sec = ch.series.filter(function (s) { return s.axis2; });
     function maxOf(list) { var m = 0; list.forEach(function (s) { s.data.forEach(function (v) { if (v > m) m = v; }); }); return m || 1; }
-    var m1 = maxOf(main) * 1.15, m2 = maxOf(sec) * 1.15;
+    function nice(v) {   /* 目もりの最大を きりのよい数に（4等分で きれいに 割れる数） */
+      var p = Math.pow(10, Math.floor(Math.log(v) / Math.LN10)), steps = [1, 2, 2.5, 4, 5, 8, 10];
+      for (var i = 0; i < steps.length; i++) if (steps[i] * p >= v) return steps[i] * p;
+      return 10 * p;
+    }
+    var m1 = ch.max || nice(maxOf(main) * 1.05), m2 = ch.max2 || nice(maxOf(sec) * 1.05);
     var palette = ["#4472c4", "#ed7d31", "#a5a5a5", "#ffc000", "#5b9bd5"];
     var out = ['<svg class="vx-chart" viewBox="0 0 ' + W + " " + H + '" width="100%">'];
     out.push('<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#fff"/>');
@@ -262,7 +272,7 @@ var Vis = (function () {
     var bars = ch.series.filter(function (s) { return (s.type || ch.type) === "bar"; });
     var slot = pw / n, bw = Math.min(26, slot * 0.7 / Math.max(1, bars.length));
     ch.labels.forEach(function (lb, i) {
-      out.push('<text x="' + (L + slot * (i + 0.5)) + '" y="' + (H - 9) + '" text-anchor="middle" font-size="9" fill="#444">' + lb + "</text>");
+      out.push('<text x="' + (L + slot * (i + 0.5)) + '" y="' + (H - 5) + '" text-anchor="middle" font-size="9" fill="#444">' + lb + "</text>");
     });
     ch.series.forEach(function (s, si) {
       var color = s.color || palette[si % palette.length], mx = s.axis2 ? m2 : m1;
@@ -281,12 +291,12 @@ var Vis = (function () {
         if (ch.dataLabels) s.data.forEach(function (v, i) { if (v !== null) out.push('<text x="' + (L + slot * (i + 0.5)).toFixed(1) + '" y="' + (T + ph - ph * v / mx - 5).toFixed(1) + '" text-anchor="middle" font-size="9" fill="#333">' + v + "</text>"); });
       }
     });
-    if (ch.series.length > 1 || ch.legend) {
-      var lx = L;
+    if (hasLegend) {
+      var lx = L, ly = (ch.title ? 22 : 4);
       ch.series.forEach(function (s, si) {
         var color = s.color || palette[si % palette.length];
-        out.push('<rect x="' + lx + '" y="' + (H - 6) + '" width="8" height="5" fill="' + color + '"/><text x="' + (lx + 10) + '" y="' + (H - 1) + '" font-size="8" fill="#444">' + (s.name || "") + "</text>");
-        lx += 12 + (s.name || "").length * 9;
+        out.push('<rect x="' + lx + '" y="' + (ly + 1) + '" width="8" height="6" fill="' + color + '"/><text x="' + (lx + 11) + '" y="' + (ly + 7) + '" font-size="9" fill="#444">' + (s.name || "") + "</text>");
+        lx += 16 + (s.name || "").length * 9;
       });
     }
     out.push("</svg>");
@@ -322,7 +332,7 @@ var Vis = (function () {
       cells.forEach(function (row, ri) {
         var tr = el("tr", null, null, t);
         var rh = el("th", null, String(rowNums[ri]), tr);
-        if (gapped && sh.filter) rh.classList.add("vx-rn-filtered");
+        if (gapped && sh.filter && ri > 0) rh.classList.add("vx-rn-filtered");
         if (sh.freeze && rowNums[ri] === sh.freeze) tr.classList.add("vx-freeze");
         if (gapped && !sh.filter && ri && rowNums[ri] !== rowNums[ri - 1] + 1) tr.classList.add("vx-jump");
         for (var c = 0; c < ncol; c++) {
@@ -349,6 +359,7 @@ var Vis = (function () {
             if (f.spill) td.classList.add("vx-spill");
             if (f.clip) td.classList.add("vx-clip");
             if (f.copy) td.classList.add("vx-copy");
+            if (f.dropdown) el("span", "vx-filter vx-dd", "▼", td);
             if (f.bar !== undefined) td.style.backgroundImage = "linear-gradient(90deg, #6fa8dc " + Math.round(f.bar * 100) + "%, transparent " + Math.round(f.bar * 100) + "%)";
           });
           if (sh.sel && inRange(sh.sel, c, ri + 1)) td.classList.add("vx-sel");
@@ -356,14 +367,23 @@ var Vis = (function () {
           if (sh.circles && sh.circles.indexOf(ref) >= 0) td.classList.add("vx-circle");
         }
       });
-      if (sh.colw) t.style.width = "auto";
+      if (sh.colw) {
+        /* 列の はばを 指定どおりに（細くも できる）。行番号の列 2em ＋ 各列 */
+        var total = 2 + sh.colw.reduce(function (a, b) { return a + (b || 4); }, 0);
+        t.style.width = total + "em";
+        t.querySelector(".vx-corner").style.width = "2em";
+      }
+      if (sh.arrows || sh.ranges) { gridBox.classList.add("vx-has-arrows"); gridBox._arrows = { arrows: sh.arrows || [], ranges: sh.ranges || [] }; }
     }
     if (sh.chart) el("div", "vx-chartbox", null, wrap).innerHTML = chartSvg(sh.chart);
     if (sh.tabs) {
       var tabs = el("div", "vx-tabs", null, wrap);
       sh.tabs.forEach(function (name, i) {
         var tb = el("span", "vx-tab" + (i === (sh.tab || 0) ? " vx-tab-on" : ""), name, tabs);
-        if (sh.tabColors && sh.tabColors[i]) tb.style.borderBottom = "4px solid " + col(sh.tabColors[i]);
+        if (sh.tabColors && sh.tabColors[i]) {
+          if (i === (sh.tab || 0)) tb.style.borderBottom = "4px solid " + col(sh.tabColors[i]);
+          else { tb.style.background = col(sh.tabColors[i]); tb.style.color = "#fff"; }
+        }
       });
     }
     var outer = el("div", "vx-outer");
@@ -374,6 +394,48 @@ var Vis = (function () {
     return outer;
   }
 
+  /* セルどうしを結ぶ矢印・範囲の わく（参照元のトレース など）。表の大きさが決まってから描く */
+  function cellRect(grid, ref, base) {
+    var a = parseRef(ref);
+    if (!a) return null;
+    var tr = grid.querySelectorAll("tr")[a.r];
+    if (!tr) return null;
+    var tds = tr.querySelectorAll("td"), td = tds[a.c];
+    if (!td) return null;
+    var r = td.getBoundingClientRect();
+    return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height };
+  }
+  function rangeRect(grid, rg, base) {
+    var p = rg.split(":"), a = cellRect(grid, p[0], base), b = cellRect(grid, p[1] || p[0], base);
+    if (!a || !b) return null;
+    var x1 = Math.min(a.x, b.x), y1 = Math.min(a.y, b.y), x2 = Math.max(a.x + a.w, b.x + b.w), y2 = Math.max(a.y + a.h, b.y + b.h);
+    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+  }
+  function drawArrows(root) {
+    Array.prototype.forEach.call(root.querySelectorAll(".vx-has-arrows"), function (box) {
+      var old = box.querySelector(".vx-arrows");
+      if (old) old.remove();
+      var grid = box.querySelector(".vx-grid"), base = box.getBoundingClientRect(), d = box._arrows;
+      if (!base.width) return;
+      var svg = ['<svg class="vx-arrows" width="' + base.width + '" height="' + base.height + '" viewBox="0 0 ' + base.width + " " + base.height + '">',
+        '<defs><marker id="vxah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1f5fbf"/></marker></defs>'];
+      d.ranges.forEach(function (g) {
+        var r = rangeRect(grid, g.ref || g, base);
+        if (r) svg.push('<rect x="' + (r.x + 1) + '" y="' + (r.y + 1) + '" width="' + (r.w - 2) + '" height="' + (r.h - 2) + '" fill="none" stroke="' + col(g.color || "blue") + '" stroke-width="2"/>');
+      });
+      d.arrows.forEach(function (ar) {
+        var f = rangeRect(grid, ar.from, base), t = rangeRect(grid, ar.to, base);
+        if (!f || !t) return;
+        var x1 = f.x + f.w / 2, y1 = f.y + f.h / 2, x2 = t.x + t.w / 2, y2 = t.y + t.h / 2;
+        var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy) || 1;
+        x2 -= dx / len * Math.min(t.w, t.h) * 0.35; y2 -= dy / len * Math.min(t.w, t.h) * 0.35;
+        svg.push('<circle cx="' + x1 + '" cy="' + y1 + '" r="3" fill="#1f5fbf"/>');
+        svg.push('<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#1f5fbf" stroke-width="2" marker-end="url(#vxah)"/>');
+      });
+      svg.push("</svg>");
+      box.insertAdjacentHTML("beforeend", svg.join(""));
+    });
+  }
   function panel(kind, data, label, page) {
     var p = el("div", "vis-panel");
     if (label) el("div", "vis-label", label, p);
@@ -391,6 +453,9 @@ var Vis = (function () {
     }
     wrap.appendChild(panel(vis.kind, vis.after, vis.before ? "あと" : "", vis.page));
     if (vis.note) el("div", "vis-note vis-note-all", vis.note, box);
+    drawArrows(box);
+    /* 表示された直後は 大きさが まだ決まっていないことがあるので、もう一度 描く */
+    if (window.requestAnimationFrame) requestAnimationFrame(function () { drawArrows(box); });
   }
   return { render: render };
 })();

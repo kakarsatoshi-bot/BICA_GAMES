@@ -1287,7 +1287,7 @@ kbd.key { display: inline-block; padding: 0 5px; margin: 0 2px; border: 1px soli
 /* Word の紙面（ゲームの文字ではなく、ふつうの明朝・ゴシックで見せる） */
 .vp-page { background: #fff; color: #111; padding: 12px 16px; min-height: 84px; border: 2px solid #8c92a4; box-shadow: 3px 3px 0 rgba(0,0,0,.35);
   font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; font-size: 16px; line-height: 1.5; position: relative; }
-.vp-page::before { content: "Word"; position: absolute; top: -2px; right: 6px; font: 10px sans-serif; color: #2b579a; }
+.vp-page::before { content: attr(data-app); position: absolute; top: -2px; right: 6px; font: 10px sans-serif; color: #2b579a; }
 .vp-cols { column-gap: 1.2em; column-rule: 1px dashed #bbb; }
 .vp { white-space: pre-wrap; min-height: 1.5em; }
 .va-left { text-align: left; } .va-center { text-align: center; } .va-right { text-align: right; }
@@ -1448,3 +1448,8 @@ tr.vx-jump td, tr.vx-jump th { border-top: 3px double #888 !important; }
 .vr-fx-shadow { text-shadow: 2px 2px 2px rgba(0,0,0,.45); }
 .vr-fx-glow { text-shadow: 0 0 3px #48a8ff, 0 0 6px #48a8ff; }
 .vr-fx-outline { color: #fff; -webkit-text-stroke: 1px #1f5fbf; }
+.vx-gridbox.vx-has-arrows { position: relative; }
+.vx-arrows { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.vx-formula { white-space: normal; word-break: break-all; }
+.vx-fixed td .vx-c { white-space: nowrap; }
+.vx-dd { right: 2px; bottom: 2px; }
