@@ -1322,6 +1322,7 @@ kbd.key { display: inline-block; padding: 0 5px; margin: 0 2px; border: 1px soli
   .vx-grid th { font-size: 10px; padding: 0 2px; }
   .vx-grid td { padding: 1px 3px; height: 1.5em; }
   .vis-label { font-size: 12px; }
+}
 
 /* =========================================================
  * UI の見なおし その4（v3.2.4）
