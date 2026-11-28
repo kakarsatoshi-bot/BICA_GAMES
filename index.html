@@ -311,7 +311,7 @@
     </div>
     <div class="window">
       <h3 class="window-title">きおくの ちず（もんだいごとの しゅうじゅく度）</h3>
-      <p class="note">くらい = みちょうせん ／ 赤っぽい = にがて ／ 緑 = マスター。「ふっかつのほこら」で きたえよう！</p>
+      <p class="note">くらい = みちょうせん ／ 赤っぽい（×）= にがて ／ 緑（✓）= マスター。「ふっかつのほこら」で きたえよう！</p>
       <div id="status-mastery"></div>
     </div>
     <div class="window hidden" id="titles-box">
@@ -418,6 +418,17 @@
     <div class="notation-body" id="notation-body"></div>
     <div class="battle-source" id="notation-source"></div>
     <button class="btn" id="notation-close" type="button">とじる</button>
+  </div>
+</div>
+
+<!-- ============ たしかめる（にげる・ぼうけんのしょを けす）。ブラウザの確認ダイアログの かわり ============ -->
+<div class="modal hidden" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-text">
+  <div class="window confirm-window">
+    <p class="confirm-text" id="confirm-text"></p>
+    <div class="confirm-actions">
+      <button class="btn" id="confirm-no" type="button">やめる</button>
+      <button class="btn" id="confirm-yes" type="button">はい</button>
+    </div>
   </div>
 </div>
 
