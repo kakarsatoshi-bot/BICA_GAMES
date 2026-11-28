@@ -1204,7 +1204,8 @@ function resetQuickBar() {
 function startQuickTimer(q) {
   var chars = q.q.length + q.c.join("").length;
   battle.quickChars = chars;
-  battle.quickMs = Math.min(25000, 5000 + 110 * chars + (q.type === "hotspot" ? 3000 : 0));
+  /* 画面の図（hotspot）・まえ→あと の図（vis）は、図を見る時間を たす */
+  battle.quickMs = Math.min(25000, 5000 + 110 * chars + (q.type === "hotspot" || q.vis ? 3000 : 0));
   var bar = $("#quick-bar"), fill = $("#quick-fill");
   bar.classList.remove("expired", "off");
   fill.style.transition = "none";
@@ -3397,7 +3398,8 @@ function openQuiz(qid, card, opt) {
     kind: "確認クイズ「" + card.term + "」",
     title: "もんだい",
     sub: q.source ? "出典:" + q.source : "",
-    sections: [{ h: "❓", text: q.q }],
+    /* 図の問題（vis）は、図を出さない この画面では ことばの問題文（qText）で出す */
+    sections: [{ h: "❓", text: q.qText || q.q }],
     actions: order.map(function (ci) {
       var label = choiceLabel(q, ci);
       return {
@@ -3972,7 +3974,7 @@ function openStatus() {
         cell.className = "mastery-cell m" + (m < 0 ? "x" : m);
         /* 色だけに たよらない：マスターは ✓、にがて（箱0）は × を入れる */
         cell.textContent = m >= SRS.MAX_BOX ? "✓" : (m === 0 ? "×" : "");
-        cell.title = q.q;
+        cell.title = q.qText || q.q;
         row.appendChild(cell);
       });
       map.appendChild(row);
