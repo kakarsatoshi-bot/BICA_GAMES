@@ -22,7 +22,7 @@
  *  図形   { shapes: [{ type: "rect"|"circle", x, y, w, h（文字数）, color, sel, label }], h: 高さ }
  *  そのほか { caption: "図 1 …", align }、{ pagebreak: true }（改ページの しるし）、{ newpage: true }（ここから次の紙）、
  *          { dialog: {...} }、{ panel: {...} }、{ note: "図の下の説明" }
- *  ページ（vis.page / vis.pageBefore）{ orient: "portrait"|"landscape"（紙の形が たて長・横長になる）, cols: 2, margin: "narrow", footer: "- 1 -"（各ページの下）,
+ *  ページ（vis.page / vis.pageBefore）{ orient: "portrait"|"landscape"（紙の形が たて長・横長になる）, cols: 2, colLine: true（段の境界線。既定は なし）, margin: "narrow", footer: "- 1 -"（各ページの下）,
  *          watermark: "社外秘", lineNumbers: true, marks: true（編集記号）, app: "Excel"（右上の名前。既定 "Word"、"" で出さない） }
  *
  * ── Excel の図 ───────────────────────────────────────────
@@ -197,7 +197,7 @@ var Vis = (function () {
     function newPage() {
       pg = el("div", "vp-page", null, holder);
       pg.setAttribute("data-app", page.app !== undefined ? page.app : "Word");   /* 右上の名前。印刷プレビューなどは app: "Excel"、出さないなら "" */
-      if (page.cols) { pg.style.columnCount = page.cols; pg.classList.add("vp-cols"); }
+      if (page.cols) { pg.style.columnCount = page.cols; pg.classList.add("vp-cols"); if (page.colLine) pg.classList.add("vp-colline"); }
       if (page.orient) pg.classList.add(page.orient === "landscape" ? "vp-land" : "vp-port");
       if (page.margin === "narrow") pg.classList.add("vp-narrow");
       if (page.margin === "wide") pg.classList.add("vp-wide");
