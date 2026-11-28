@@ -309,7 +309,8 @@ var Vis = (function () {
       var bar = el("div", "vx-bar", null, wrap);
       el("span", "vx-name", sh.name !== undefined ? sh.name : (sh.active || (sh.sel ? String(sh.sel).split(/[:,]/)[0] : "A1")), bar);
       el("span", "vx-fx", "fx", bar);
-      el("span", "vx-formula", sh.fx || "", bar);
+      /* 長い式は カンマのあとで 折り返す（数や ことばの とちゅうで 切れないように） */
+      el("span", "vx-formula", String(sh.fx || "").replace(/,/g, ",\u200b"), bar);
       var ncol = cells.reduce(function (m, r) { return Math.max(m, r.length); }, 0);
       var gridBox = el("div", "vx-gridbox", null, wrap);
       var t = el("table", "vx-grid" + (sh.colw ? " vx-fixed" : ""), null, gridBox);
