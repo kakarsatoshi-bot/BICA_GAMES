@@ -251,6 +251,9 @@ input[type="text"]:focus, select:focus { border-color: var(--key); outline: none
 /* 絵文字の かわりの ドット絵アイコン（js/pixelicons.js） */
 .px-icon { display: block; margin: 0 auto; }
 .px-inline { display: inline-block; vertical-align: -0.18em; }
+/* 置きかえた 絵文字の もとの 文字（見えない。textContent・読み上げ・コピー用） */
+.px-e { white-space: nowrap; }
+.px-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
 .result-star.on .px-inline { filter: drop-shadow(0 0 6px #ffd23b); }
 .menu-btn.locked { opacity: .55; }
 .menu-lock { display: block; font-size: 10px; color: #9a9ac0; margin-top: 4px; }

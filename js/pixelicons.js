@@ -2,23 +2,19 @@
  * STUDY QUEST ドット絵アイコン（js/pixelicons.js）
  * 絵文字の アイコンを、モンスター・背景と 同じ 描き方（24×24・5階調＋輪郭線）の ドット絵に 置きかえる。
  *
- * ・対象は SELECTOR の 要素（メニューの ボタン・対策項目の カード）で、中身が 下の ICONS に ある 絵文字 1つの とき だけ。
- *   文の 中の 絵文字や、ICONS に ない 絵文字は そのまま（絵文字の まま 表示される）。
- * ・♥ ♡ ★ ☆ は、INLINE_SELECTOR の 要素（戦闘の ライフ・クエストの ★・結果の ★）の 文字の 中から 見つけて 置きかえる（12×12）。
+ * ・SELECTOR の 要素（メニューの ボタン・対策項目の カード）は、中身が 絵文字 1つ なら 大きな アイコンに する。
+ * ・それ以外は、画面の どこに 出てきても、文の 中の 絵文字を 文字と 同じ 高さの ドット絵に 置きかえる（♥ ♡ ★ ☆ は 12×12）。
+ *   ICONS に ない 絵文字は そのまま（絵文字の まま 表示される）。
  * ・アイコンを 足すとき：ICONS に「絵文字: function (b) { … }」を 足す（b は 24×24 の PixelArt.Buf）。
  * ========================================================= */
 
 var PixelIcon = (function () {
   var P = PixelArt, ramp = P.ramp, mix = P.mix, N = 24, WHITE = "#fbfbff", DARK = P.DARK;
   var SELECTOR = ".menu-icon, .course-icon";
-  var INLINE_SELECTOR = ".hearts, .quest-stars, .result-star";
-  /* 見出し・ボタン：文の 先頭などに ある 絵文字を、文字と 同じ 高さの ドット絵に する */
-  var LABEL_SELECTOR = ".ls-choice-pic, .ls-gate-icon, .ls-cap-text, .ls-gate-topic, .lesson-card-desc, h2, .window-title, .gacha-medals, .medal-chip, #btn-bestiary, #btn-achievements, #btn-feedback, #avatar-random, " +
-    ".gfx-term-title, .gfx-dl-label, .gfx-decode-label";
 
   function over(b, x, y, c) {
     x = Math.floor(x); y = Math.floor(y);
-    if (x >= 0 && y >= 0 && x < N && y < N && b.px[y * N + x]) b.px[y * N + x] = P.C(c);
+    if (c && x >= 0 && y >= 0 && x < N && y < N && b.px[y * N + x]) b.px[y * N + x] = P.C(c);
   }
   var GOLD = "#e8b93a", RED = "#e0483a", STONE = "#8f98ac", PAPER = "#efe6cc", WOOD = "#9a6a3a", BLUE = "#4f8fe0", GREEN = "#4fb86a";
 
@@ -34,6 +30,26 @@ var PixelIcon = (function () {
   function arrow(b, q) {
     function T(p) { var x = p[0] - 12, y = p[1] - 12, i; for (i = 0; i < q; i++) { var t = x; x = -y; y = t; } return [x + 12, y + 12]; }
     b.group(ramp(BLUE), 2.2, function (m) { m.P([[2, 8.5], [12, 8.5], [12, 3], [22, 12], [12, 21], [12, 15.5], [2, 15.5]].map(T)); });
+  }
+
+  /* 星の 形の 点（n 本の とがり、外の 半径 R、内の 半径 r） */
+  function starPts(cx, cy, R, r, n) {
+    var pts = [];
+    for (var i = 0; i < n * 2; i++) { var a = -Math.PI / 2 + i * Math.PI / n, q = i % 2 ? r : R; pts.push([cx + Math.cos(a) * q, cy + Math.sin(a) * q]); }
+    return pts;
+  }
+  function bayLite(x, y, k) { return P.bay(x, y) < k; }
+  /* メダル（リボンつき。digit は 3×5 の 数字） */
+  function medal(b, col, digit) {
+    b.group(ramp(BLUE), 1.6, function (m) { m.P([[6, 1], [11, 1], [13, 10], [9, 10]]); });
+    b.group(ramp(RED), 1.6, function (m) { m.P([[18, 1], [13, 1], [11, 10], [15, 10]]); });
+    b.group(ramp(col), 3.5, function (m) { m.E(12, 15.5, 7.2, 7.2); });
+    b.map(10.5, 13, digit, mix(col, "#1b1238", 0.6));
+  }
+  /* スピーカー（waves：音の 波の 数） */
+  function speaker(b, waves) {
+    b.group(ramp(STONE), 2, function (m) { m.P([[2, 9], [7, 9], [13, 3.6], [13, 20.4], [7, 15], [2, 15]]); });
+    for (var w = 0; w < waves; w++) for (var a = -0.9; a <= 0.9; a += 0.08) { b.set(13 + Math.cos(a) * (4 + w * 4), 12 + Math.sin(a) * (4 + w * 4), "#6fc8ff"); b.set(14 + Math.cos(a) * (4 + w * 4), 12 + Math.sin(a) * (4 + w * 4), "#6fc8ff"); }
   }
 
   var ICONS = {
@@ -409,6 +425,174 @@ var PixelIcon = (function () {
     "❌": function (b) {
       b.group(ramp(RED), 2, function (m) { m.S(4.5, 4.5, 19.5, 19.5, 4.2); m.S(19.5, 4.5, 4.5, 19.5, 4.2); });
     },
+    /* ---------- メッセージ・解説・じっせき・ガチャの 文に 出てくる 絵 ---------- */
+    "⭐": function (b) { b.group(ramp("#ffd23b"), 3, function (m) { m.P(starPts(12, 12.8, 10.6, 4.6, 5)); }); b.set(9, 9, WHITE); b.set(10, 8, WHITE); },
+    "🎯": function (b) {
+      b.group(ramp(RED), 3, function (m) { m.E(11, 13, 9.6, 9.6); });
+      b.ell(11, 13, 6.6, 6.6, WHITE); b.ell(11, 13, 3.6, 3.6, RED); b.rect(10.5, 12.5, 1, 1, WHITE);
+      b.line(12, 12, 21, 3, "#5a4a3a"); b.rect(19, 2, 3, 1, BLUE); b.rect(21, 3, 1, 3, BLUE);
+    },
+    "✨": function (b) {
+      b.group(ramp("#ffe066", "#c08a1a", "#ffffff"), 2.4, function (m) { m.P(starPts(9, 14, 8, 2.2, 4)); m.P(starPts(18.5, 6, 4.6, 1.3, 4)); m.P(starPts(19, 19, 3.4, 1, 4)); });
+    },
+    "🍎": function (b) {
+      b.rect(11.5, 2, 1.4, 5, "#7a4a2a");
+      b.group(ramp(GREEN), 1.6, function (m) { m.E(16, 4.5, 3.4, 1.8); });
+      b.group(ramp("#e8483a"), 4.5, function (m) { m.E(8.5, 14, 6.4, 8); m.E(15.5, 14, 6.4, 8); });
+      b.set(7, 10, WHITE); b.set(6, 11, WHITE); b.set(6, 12, WHITE);
+    },
+    "⚡": function (b) { b.group(ramp("#ffd23b", "#b06a1a", "#ffffff"), 2.4, function (m) { m.P([[14.5, 1], [5, 13.5], [11, 13.5], [8, 23], [19.5, 9], [13, 9]]); }); },
+    "🧠": function (b) {
+      b.group(ramp("#f08aa8"), 4, function (m) { m.E(8.5, 11, 6.4, 7); m.E(15.5, 11, 6.4, 7); m.E(12, 16, 7, 4.6); m.R(11, 18, 3, 4); });
+      b.line(12, 4, 12, 17, "#b04a70"); b.line(6, 9, 9, 11, "#b04a70"); b.line(9, 11, 6, 14, "#b04a70"); b.line(18, 9, 15, 11, "#b04a70"); b.line(15, 11, 18, 14, "#b04a70");
+    },
+    "⚫": function (b) { b.group(ramp("#3a3454", "#0a0814", "#b0a8d0"), 4, function (m) { m.E(12, 12, 9.4, 9.4); }); },
+    "🔴": function (b) { b.group(ramp(RED), 4, function (m) { m.E(12, 12, 9.4, 9.4); }); },
+    "🟢": function (b) { b.group(ramp(GREEN), 4, function (m) { m.E(12, 12, 9.4, 9.4); }); },
+    "🟨": function (b) { b.group(ramp("#f2d230"), 2.5, function (m) { m.R(3, 3, 18, 18); }); },
+    "🟥": function (b) { b.group(ramp(RED), 2.5, function (m) { m.R(3, 3, 18, 18); }); },
+    "📂": function (b) {
+      b.group(ramp("#c98e2a"), 2, function (m) { m.R(2, 4, 9, 5); m.R(2, 7, 19, 14); });
+      b.group(ramp("#f2c84a"), 2.5, function (m) { m.P([[4, 11], [23.4, 11], [20, 21.4], [1, 21.4]]); });
+    },
+    "🏠": function (b) {
+      b.group(ramp("#f0e2c4", "#6a4a3a"), 2.5, function (m) { m.R(4, 11, 16, 11.4); });
+      b.group(ramp(RED), 2, function (m) { m.P([[0.6, 12.6], [12, 1.6], [23.4, 12.6], [21, 13.6], [12, 5.4], [3, 13.6]]); m.P([[4, 11], [12, 4], [20, 11]]); });
+      b.rect(10, 15, 4, 7, WOOD); b.rect(15, 14, 3, 3, "#9fd8ff"); b.rect(6, 14, 3, 3, "#9fd8ff");
+    },
+    "🧱": function (b) {
+      b.group(ramp("#c0553a"), 2, function (m) { m.R(2, 4, 20, 16); });
+      for (var y = 9; y < 20; y += 5) b.rect(3, y, 18, 1, "#f0d8c0");
+      for (y = 0; y < 3; y++) for (var x = (y % 2 ? 7 : 12); x < 21; x += 10) b.rect(x, 5 + y * 5, 1, 4, "#f0d8c0");
+    },
+    "⚔": function (b) {
+      b.group(ramp("#d7dbe3", "#4a4a7a"), 1.6, function (m) { m.P([[3, 2], [6, 2], [17, 14], [15, 16], [3, 5]]); m.P([[21, 2], [18, 2], [7, 14], [9, 16], [21, 5]]); });
+      b.group(ramp(GOLD), 1.4, function (m) { m.S(13, 17, 18, 12, 2.2); m.S(16, 16, 20, 21, 2.6); m.S(11, 17, 6, 12, 2.2); m.S(8, 16, 4, 21, 2.6); });
+    },
+    "⬅": function (b) { arrow(b, 2); },
+    "💴": function (b) {
+      b.group(ramp("#cfe6c0", "#3a5a4a"), 2, function (m) { m.R(1, 6, 22, 12); });
+      b.ell(12, 12, 3.6, 3.6, "#8fc08a"); b.line(10, 9, 12, 12, "#2a5a3a"); b.line(14, 9, 12, 12, "#2a5a3a"); b.rect(11.5, 12, 1, 4, "#2a5a3a"); b.rect(10, 13, 4, 1, "#2a5a3a");
+      b.rect(3, 8, 2, 2, "#8fc08a"); b.rect(19, 14, 2, 2, "#8fc08a");
+    },
+    "🛡": function (b) { ITEMS.shield(b, [BLUE, "#c8ccd8", GOLD]); },
+    "🔧": function (b) {
+      b.group(ramp(STONE), 2, function (m) { m.S(5, 20, 16, 9, 3.4); m.E(18, 6.5, 4.6, 4.6); });
+      b.group(ramp(STONE), 1, function (m) { m.E(4.5, 20, 2.4, 2.4); });
+      for (var i = 0; i < 4; i++) { b.set(19 + i, 3 + i - 1, null); b.set(20 + i, 3 + i - 1, null); b.set(19 + i, 3 + i, null); }
+    },
+    "🚑": function (b) {
+      b.group(ramp("#f4f6f8", "#4a4a7a"), 2.5, function (m) { m.R(1, 7, 15, 11); m.P([[16, 10], [20, 10], [23, 14], [23, 18], [16, 18]]); });
+      b.rect(7, 9, 2, 6, RED); b.rect(5, 11, 6, 2, RED); b.rect(17, 11, 3, 3, "#9fd8ff"); b.rect(6, 5, 3, 2, "#6fc8ff");
+      b.group(ramp("#3a3454", "#0a0814", "#b0a8d0"), 1.6, function (m) { m.E(6, 19, 3, 3); m.E(18, 19, 3, 3); });
+    },
+    "🎁": function (b) {
+      b.group(ramp(RED), 2.5, function (m) { m.R(3, 11, 18, 11.4); });
+      b.group(ramp("#f06a5a"), 1.6, function (m) { m.R(2, 7, 20, 4.4); });
+      b.group(ramp(GOLD), 1.6, function (m) { m.R(10.6, 7, 2.8, 15.4); m.E(8.5, 4.6, 3.2, 2.6); m.E(15.5, 4.6, 3.2, 2.6); });
+    },
+    "🎣": function (b) {
+      b.group(ramp(WOOD), 1.2, function (m) { m.S(3, 22, 19, 3, 2); });
+      b.line(19, 3, 19, 13, "#c8ccd8"); b.line(19, 13, 17, 15, "#c8ccd8"); b.set(16, 14, "#c8ccd8");
+      b.group(ramp(BLUE), 2, function (m) { m.E(13, 18.5, 4.6, 2.8); m.P([[17, 18.5], [21, 15.5], [21, 21.5]]); });
+      b.set(11, 18, WHITE);
+    },
+    "🦠": function (b) {
+      b.group(ramp("#6fc25a"), 1.2, function (m) { for (var i = 0; i < 8; i++) { var a = i * Math.PI / 4; m.S(12, 12, 12 + Math.cos(a) * 10.4, 12 + Math.sin(a) * 10.4, 2); m.E(12 + Math.cos(a) * 10, 12 + Math.sin(a) * 10, 1.6, 1.6); } });
+      b.group(ramp("#6fc25a"), 4, function (m) { m.E(12, 12, 7, 7); });
+      b.rect(9, 10, 2, 2, "#2a6a3a"); b.rect(14, 13, 2, 2, "#2a6a3a"); b.rect(11, 15, 1, 1, "#2a6a3a");
+    },
+    "☕": function (b) {
+      b.line(8, 2, 9, 5, "#c8ccd8"); b.line(12, 1, 13, 5, "#c8ccd8");
+      b.group(ramp("#f4f6f8", "#4a4a7a"), 1.6, function (m) { m.E(18.5, 13, 3.6, 3.6); });
+      b.ell(18.5, 13, 1.6, 1.6, null);
+      b.group(ramp("#f4f6f8", "#4a4a7a"), 3, function (m) { m.P([[3, 8], [17, 8], [15.5, 19], [4.5, 19]]); m.R(2, 20, 16, 2.4); });
+      b.rect(5, 9, 10, 2, "#7a4a2a");
+    },
+    "🦈": function (b) {
+      b.group(ramp("#6f8fb0"), 3.5, function (m) { m.P([[1, 14], [7, 9.5], [16, 9.5], [20, 12], [23.4, 6], [22, 13.5], [23.4, 20], [19, 15.5], [14, 18], [7, 18]]); m.P([[10, 10], [13.5, 3], [16, 10]]); });
+      b.rect(5, 12, 1, 1, DARK); b.rect(3, 16, 5, 1, WHITE); b.set(4, 15, WHITE); b.set(6, 15, WHITE);
+    },
+    "👥": function (b) {
+      b.group(ramp("#5a7ab8"), 3, function (m) { m.E(16, 8, 4, 4.4); m.P([[9, 22.4], [10, 15], [16, 13], [22, 15], [23, 22.4]]); });
+      b.group(ramp(BLUE), 3, function (m) { m.E(9, 9, 4.4, 4.8); m.P([[1, 22.4], [2, 16], [9, 14], [16, 16], [17, 22.4]]); });
+    },
+    "🤝": function (b) {
+      b.group(ramp(BLUE), 2, function (m) { m.P([[0.6, 7], [7, 9], [7, 17], [0.6, 19]]); });
+      b.group(ramp(RED), 2, function (m) { m.P([[23.4, 7], [17, 9], [17, 17], [23.4, 19]]); });
+      b.group(ramp(SKIN, "#7a4a3a"), 2.4, function (m) { m.E(10, 13, 4.6, 4.4); m.E(14.5, 13.5, 4.4, 4); });
+      b.line(11, 11, 14, 15, "#b07a5a"); b.line(13, 10, 16, 13, "#b07a5a");
+    },
+    "⚠": function (b) {
+      b.group(ramp("#ffd23b", "#8a5a1a"), 3, function (m) { m.P([[12, 1.6], [23.4, 21.6], [0.6, 21.6]]); });
+      b.rect(11, 8, 2, 7, "#2a2440"); b.rect(11, 17, 2, 2, "#2a2440");
+    },
+    "🔬": function (b) {
+      b.group(ramp(STONE), 1.6, function (m) { m.R(4, 20, 16, 2.6); m.S(7, 20, 7, 9, 2.6); m.S(7, 9, 12, 5, 2.6); m.R(9, 15, 9, 2); });
+      b.group(ramp("#3a4470"), 2, function (m) { m.S(11, 3, 16, 12, 4.4); });
+      b.rect(15, 13, 2, 2, "#6fc8ff");
+    },
+    "💥": function (b) {
+      b.group(ramp("#ff7a2a", "#a0201a", "#fff0a0"), 3.5, function (m) { m.P(starPts(12, 12, 11.4, 5.6, 9)); });
+      b.group(ramp("#ffe066", "#c08a1a", "#ffffff"), 2.5, function (m) { m.P(starPts(12, 12, 6.4, 3, 7)); });
+    },
+    "🗺": function (b) {
+      b.group(ramp("#efe6cc", "#5a4a6a"), 2, function (m) { m.P([[1, 5], [8, 3], [16, 5], [23, 3], [23, 19], [16, 21], [8, 19], [1, 21]]); });
+      b.rect(8, 4, 1, 15, "#b0a488"); b.rect(16, 6, 1, 15, "#b0a488");
+      b.ell(5, 10, 2.2, 3, "#6fc27a"); b.ell(12, 14, 2.6, 2.2, "#6fc27a"); b.ell(19.5, 9, 2, 2.6, "#6fc8ff");
+      b.line(5, 16, 12, 9, RED); b.rect(18, 14, 2, 2, RED);
+    },
+    "🔓": function (b) {
+      b.group(ramp(STONE), 1.8, function (m) { m.E(16, 7, 5.6, 6); });
+      b.ell(16, 7.5, 2.8, 3.4, null);
+      for (var y = 8; y < 12; y++) for (var x = 9; x < 14; x++) b.set(x, y, null);
+      b.group(ramp(GOLD), 3, function (m) { m.R(4, 11, 16, 11.4); });
+      b.rect(11, 15, 2, 2, "#3a2a1a"); b.rect(11.5, 17, 1, 3, "#3a2a1a");
+    },
+    "🐱": function (b) {
+      b.group(ramp("#f0a04a"), 4, function (m) { m.E(12, 14, 9.6, 8); m.P([[3, 12], [3.6, 2.6], [10, 8]]); m.P([[21, 12], [20.4, 2.6], [14, 8]]); });
+      b.rect(7, 12, 2, 3, DARK); b.rect(15, 12, 2, 3, DARK); b.set(7, 12, WHITE); b.set(15, 12, WHITE);
+      b.rect(11, 16, 2, 1, "#ff8aa0"); b.line(9, 18, 11, 17, DARK); b.line(15, 18, 13, 17, DARK);
+    },
+    "🎉": function (b) {
+      b.group(ramp("#ffd23b"), 2.5, function (m) { m.P([[2, 22], [8, 8], [16, 16]]); });
+      b.line(5, 15, 9, 19, RED); b.line(7, 11, 13, 17, BLUE);
+      [[12, 4, RED], [17, 3, BLUE], [20, 8, GREEN], [15, 9, "#b06ae0"], [21, 13, "#ffd23b"], [18, 12, RED], [13, 7, GREEN], [21, 4, "#ff8aa0"]].forEach(function (q) { b.rect(q[0], q[1], 2, 2, q[2]); });
+    },
+    "🔥": function (b) {
+      b.group(ramp("#ff7a2a", "#a0201a", "#fff0a0"), 4, function (m) { m.P([[12, 1.6], [16, 7], [20, 10], [20.4, 16], [17, 21], [12, 22.6], [7, 21], [3.6, 16], [5, 9], [8, 11], [9, 5]]); });
+      b.group(ramp("#ffe066", "#c08a1a", "#ffffff"), 2.6, function (m) { m.P([[12, 11], [15.5, 15], [15, 19.5], [12, 21], [9, 19.5], [8.5, 15]]); });
+    },
+    "🥇": function (b) { medal(b, GOLD, ["010", "110", "010", "010", "111"]); },
+    "🥈": function (b) { medal(b, "#c8ccd8", ["111", "001", "111", "100", "111"]); },
+    "🥉": function (b) { medal(b, "#c98a5a", ["111", "001", "111", "001", "111"]); },
+    "🔈": function (b) { speaker(b, 0); },
+    "🔊": function (b) { speaker(b, 2); },
+    "📶": function (b) { for (var i = 0; i < 4; i++) (function (i) { b.group(ramp(GREEN), 1.6, function (m) { m.R(3 + i * 5, 17 - i * 4.5, 3.6, 4 + i * 4.5); }); })(i); },
+    "📧": function (b) {
+      b.group(ramp("#f4f6f8", "#4a4a7a"), 2.5, function (m) { m.R(1, 5, 22, 15); });
+      b.line(2, 6, 12, 14, "#8a84a0"); b.line(22, 6, 12, 14, "#8a84a0"); b.line(2, 19, 8, 13, "#b0aac4"); b.line(22, 19, 16, 13, "#b0aac4");
+    },
+    "⏱": function (b) {
+      b.group(ramp(STONE), 1.6, function (m) { m.R(10, 1, 4, 3.4); m.S(17, 5, 19.5, 3, 2.2); });
+      b.group(ramp(STONE), 3, function (m) { m.E(12, 13.5, 9, 9); });
+      b.ell(12, 13.5, 6.6, 6.6, WHITE); b.line(12, 13, 12, 8, "#2a2440"); b.line(12, 13, 15, 15, RED);
+    },
+    "🗑": function (b) {
+      b.group(ramp(STONE), 2.2, function (m) { m.P([[5, 8], [19, 8], [17.6, 22.4], [6.4, 22.4]]); });
+      b.group(ramp(STONE), 1.4, function (m) { m.R(3, 4.6, 18, 2.8); m.R(9, 2, 6, 2.6); });
+      b.rect(9, 11, 1, 9, "#4a5068"); b.rect(12, 11, 1, 9, "#4a5068"); b.rect(15, 11, 1, 9, "#4a5068");
+    },
+    "😊": function (b) {
+      b.group(ramp("#ffd23b", "#a06a1a"), 5, function (m) { m.E(12, 12, 10.4, 10.4); });
+      b.rect(7, 9, 3, 1, DARK); b.set(6, 10, DARK); b.set(10, 10, DARK); b.rect(14, 9, 3, 1, DARK); b.set(13, 10, DARK); b.set(17, 10, DARK);
+      b.line(7, 14, 9, 17, DARK); b.rect(9, 17, 6, 1, DARK); b.line(17, 14, 15, 17, DARK); b.rect(5, 13, 2, 1, "#ff9d7a"); b.rect(17, 13, 2, 1, "#ff9d7a");
+    },
+    "😱": function (b) {
+      b.group(ramp("#ffd23b", "#a06a1a"), 5, function (m) { m.E(12, 12, 10.4, 10.4); });
+      for (var y = 2; y < 9; y++) for (var x = 2; x < 22; x++) over(b, x, y, bayLite(x, y, (9 - y) / 9) ? "#6fa8f0" : null);
+      b.ell(8, 10, 2, 2.4, WHITE); b.ell(16, 10, 2, 2.4, WHITE); b.set(8, 10, DARK); b.set(16, 10, DARK); b.ell(12, 17, 2.6, 3.4, "#3a2a44");
+    },
     /* クイズ：はてな */
     "❓": function (b) {
       b.group(ramp(RED), 1.8, function (m) { m.S(7, 8, 9, 4.5, 3.4); m.S(9, 4.5, 14, 3.5, 3.4); m.S(14, 3.5, 17, 7, 3.4); m.S(17, 7, 12.5, 12, 3.4); m.S(12.5, 12, 12.5, 15, 3.4); m.E(12.5, 20, 2.3, 2.3); });
@@ -578,6 +762,9 @@ var PixelIcon = (function () {
   var SMALL = { "♥": heart("#ff5d7a", true), "♡": heart("#3b2f52", false), "★": star("#ffd23b", true), "☆": star("#3a3a6a", false) };
   var SMALL_RE = /[♥♡★☆]/;
 
+  /* 同じ 絵を 使う 絵文字 */
+  ICONS["🔑"] = ICONS["🗝"]; ICONS["📅"] = ICONS["🗓"]; ICONS["🔄"] = ICONS["🔁"]; ICONS["🔐"] = ICONS["🔒"]; ICONS["📬"] = ICONS["📮"];
+
   /* 絵文字の 1文字目だけで 見る（うしろに つく 見えない 記号・つなぎ文字は むしする） */
   function keyOf(text) {
     var t = (text || "").replace(/^\s+|\s+$/g, "");
@@ -623,58 +810,74 @@ var PixelIcon = (function () {
     el.textContent = "";
     el.appendChild(cv);
   }
-  /* 文字の 中の ♥ ♡ ★ ☆ を、同じ 高さの ドット絵に 置きかえる（ほかの 文字は そのまま） */
-  function inline(el, set, mul) {
-    var nodes = [], i, j;
-    for (i = 0; i < el.childNodes.length; i++) if (el.childNodes[i].nodeType === 3 && /[^\x00-\u2000]/.test(el.childNodes[i].nodeValue)) nodes.push(el.childNodes[i]);
-    if (!nodes.length) return;
-    var px = 0;
-    for (i = 0; i < nodes.length; i++) {
-      var text = nodes[i].nodeValue, frag = document.createDocumentFragment(), run = "", hit = false;
-      for (j = 0; j < text.length;) {
-        var cp = text.codePointAt(j), ch = String.fromCodePoint(cp), len = ch.length;
-        if (!set[ch]) { run += ch; j += len; continue; }
-        /* うしろに つく 見えない 記号（U+FE0F）と、つなぎ文字（U+200D）で つながる 絵文字も いっしょに 置きかえる */
-        j += len;
-        while (j < text.length) {
-          var nx = text.charCodeAt(j);
-          if (nx === 0xFE0F) { j++; continue; }
-          if (nx === 0x200D) { j++; j += String.fromCodePoint(text.codePointAt(j)).length; continue; }
-          break;
-        }
-        hit = true;
-        if (run) { frag.appendChild(document.createTextNode(run)); run = ""; }
-        if (!px) px = Math.round((parseFloat(window.getComputedStyle(el).fontSize) || 16) * mul);
-        var cv = document.createElement("canvas");
-        cv.className = "px-inline";
-        cv.setAttribute("role", "img"); cv.setAttribute("aria-label", ch);
-        draw(cv, ch, px);
-        frag.appendChild(cv);
+  /* ---------- 文の 中の 絵文字 ----------
+   * 画面の どこに 出てきても、絵の ある 絵文字（ICONS と ♥ ♡ ★ ☆）を 文字と 同じ 高さの ドット絵に 置きかえる。
+   * もとの 文字は 見えない 形で 残す（textContent・読み上げ・コピーが 変わらない ように）。
+   * 置きかえない 所：入力らん・プログラムの 表示・キャンバス、それと class="no-pxi" を つけた 要素の 中。 */
+  var SKIP = "script, style, textarea, input, select, option, canvas, pre, code, .px-t, .no-pxi";
+  var HAS_WIDE = /[^\x00- ]/;
+
+  function replaceIn(node) {
+    var text = node.nodeValue, el = node.parentNode, frag = null, run = "", px = 0, j = 0;
+    while (j < text.length) {
+      var cp = text.codePointAt(j), ch = String.fromCodePoint(cp), start = j;
+      j += ch.length;
+      if (!ICONS[ch] && !SMALL[ch]) { run += ch; continue; }
+      /* うしろに つく 見えない 記号（U+FE0F）と、つなぎ文字（U+200D）で つながる 絵文字も いっしょに 置きかえる */
+      while (j < text.length) {
+        var nx = text.charCodeAt(j);
+        if (nx === 0xFE0F) { j++; continue; }
+        if (nx === 0x200D && j + 1 < text.length) { j++; j += String.fromCodePoint(text.codePointAt(j)).length; continue; }
+        break;
       }
-      if (!hit) continue;
-      if (run) frag.appendChild(document.createTextNode(run));
-      el.replaceChild(frag, nodes[i]);
+      if (!frag) { frag = document.createDocumentFragment(); px = Math.round((parseFloat(window.getComputedStyle(el).fontSize) || 16) * 1.15); }
+      if (run) { frag.appendChild(document.createTextNode(run)); run = ""; }
+      var wrap = document.createElement("span"), cv = document.createElement("canvas"), keep = document.createElement("span");
+      wrap.className = "px-e"; cv.className = "px-inline"; cv.setAttribute("aria-hidden", "true");
+      keep.className = "px-t"; keep.textContent = text.slice(start, j);
+      draw(cv, ch, px);
+      wrap.appendChild(cv); wrap.appendChild(keep);
+      frag.appendChild(wrap);
     }
-  }
-  function apply(root) {
-    var list = (root || document).querySelectorAll(SELECTOR), i;
-    for (i = 0; i < list.length; i++) swap(list[i]);
-    list = (root || document).querySelectorAll(INLINE_SELECTOR);
-    for (i = 0; i < list.length; i++) inline(list[i], SMALL, 1.1);
-    list = (root || document).querySelectorAll(LABEL_SELECTOR);
-    for (i = 0; i < list.length; i++) inline(list[i], ICONS, 1.25);
+    if (!frag) return;
+    if (run) frag.appendChild(document.createTextNode(run));
+    el.replaceChild(frag, node);
   }
 
-  /* あとから 作られる ボタン（科目・へや・対策項目）も 置きかえる */
+  /* root の 中の 文字を ぜんぶ 見て、絵文字を 置きかえる */
+  function deep(root) {
+    if (!root || root.nodeType !== 1 || !root.isConnected || (root.closest && root.closest(SKIP))) return;
+    var list = root.querySelectorAll(SELECTOR), i;
+    if (root.matches && root.matches(SELECTOR)) swap(root);
+    for (i = 0; i < list.length; i++) swap(list[i]);
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), nodes = [], n;
+    while ((n = walker.nextNode())) if (HAS_WIDE.test(n.nodeValue)) nodes.push(n);
+    for (i = 0; i < nodes.length; i++) {
+      var par = nodes[i].parentNode;
+      if (!par || (par.closest && par.closest(SKIP))) continue;
+      replaceIn(nodes[i]);
+    }
+  }
+  function apply(root) { deep(root && root.nodeType === 1 ? root : document.body); }
+
+  /* あとから 出てくる 文（メッセージ・カード・一覧）も、変わった 所だけ 見て 置きかえる */
   function watch() {
-    apply(document);
+    apply(document.body);
     if (typeof MutationObserver === "undefined") return;
-    var pending = false;
-    new MutationObserver(function () {
-      if (pending) return;
-      pending = true;
-      setTimeout(function () { pending = false; apply(document); }, 0);
-    }).observe(document.body, { childList: true, subtree: true });
+    var queue = [], pending = false;
+    function flush() {
+      pending = false;
+      var q = queue; queue = [];
+      for (var i = 0; i < q.length; i++) deep(q[i]);
+    }
+    new MutationObserver(function (records) {
+      for (var i = 0; i < records.length; i++) {
+        var r = records[i], t = r.type === "characterData" ? r.target.parentNode : r.target;
+        if (!t || t.nodeType !== 1 || (t.classList && (t.classList.contains("px-e") || t.classList.contains("px-t")))) continue;
+        if (queue.indexOf(t) < 0) queue.push(t);
+      }
+      if (queue.length && !pending) { pending = true; setTimeout(flush, 0); }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch); else watch();
 
