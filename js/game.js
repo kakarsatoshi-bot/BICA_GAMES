@@ -1191,6 +1191,8 @@ function avatarAnim(name) {
   c.classList.remove("hop", "hurt");
   void c.offsetWidth;   /* 同じ動きを つづけて出すため、いったん もどす */
   c.classList.add(name);
+  /* 絵の 中の 動き（こうげき：手と ぶきが 前へ 突く／まちがい：のけぞって 目を とじる。js/avatar.js） */
+  if (typeof avatarAct === "function") avatarAct("battle-avatar", name === "hop" ? "attack" : "hurt");
 }
 /* 出現・ひるみ・とびかかりのうごきが終わったら、ふわふわ待機にもどす */
 var ENEMY_ANIM_CLASS = { spawn: "spawn", spawnBoss: "spawn-boss", hit: "hit", enemyLunge: "lunge" };

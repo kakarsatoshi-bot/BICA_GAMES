@@ -391,7 +391,7 @@ function avatarAltColor(hex) {
  *   もとの 絵の しょくぎょう（プログラマー・Webデザイナー・ホワイトハッカー）と、ちゃいろの 髪・ふつうの はだ は、もとの 色の まま 出す。
  * ぶきを そうび して いる ときは、機器の 画面から のびた デジタルの 手が ぶきを にぎる（下の AVATAR_GRIP）。
  * かみがた・め は 絵に 描きこまれて いるので えらべない（データは セーブの ために 残して ある）。 */
-var AVATAR_W = 106, AVATAR_H = 128;   // 1体を 置く わく（右と 上は、機器から のびた 手と ぶきの ために あけて ある）
+var AVATAR_W = 120, AVATAR_H = 128;   // 1体を 置く わく（右と 上は、機器から のびた 手と ぶきの ために あけて ある）
 var AVATAR_STYLE = { hoodie: "coder", jacket: "creator", vest: "creator", stripe: "creator", coat: "hacker", suit: "hacker", cape: "hacker" };
 var AVATAR_NATIVE_JOB = { coder: "programmer", creator: "web", hacker: "whitehacker" };
 
@@ -490,12 +490,12 @@ var AVATAR_HAND = {
     ".dmmmmmd.",
     "..ddddd.." ] }
 };
-function avatarHands(ctx, F, sp, ox, oy, weapon, t) {
+function avatarHands(ctx, F, sp, ox, oy, weapon, t, mv) {
   var grip = AVATAR_GRIP[weapon.shape] || { at: [5, 18] }, hand = AVATAR_HAND[grip.hand || "fist"], sh = grip.shift || [0, 0];
   var gc = sp.glow ? sp.glow[3] : "#8fe9ff";
   var dk = PixelArt.css(PixelArt.mix(gc, "#0b2a3a", 0.6)), md = PixelArt.css(PixelArt.mix(gc, "#0b2a3a", 0.22)), lt = PixelArt.css(PixelArt.mix(gc, "#ffffff", 0.6));
   var fl = t !== undefined ? Math.round(Math.sin(t * 1.6) * 1.2) : 0;
-  var dx0 = ox + sp.dev[0], dy0 = oy + sp.dev[1], hx = dx0 + 10 + sh[0], hy = dy0 - 22 + sh[1] + fl;      // hx, hy：ぶきを にぎる 点
+  var dx0 = ox + sp.dev[0], dy0 = oy + sp.dev[1], hx = dx0 + 10 + sh[0] + (mv ? mv[0] : 0), hy = dy0 - 22 + sh[1] + fl + (mv ? mv[1] : 0);      // hx, hy：ぶきを にぎる 点
   var wx = hx - grip.at[0] * 2, wy = hy - grip.at[1] * 2;                                                  // ぶき（2倍）の 左上
   var hands = [[hx, hy]];
   if (grip.second) hands.push([wx + grip.second[0] * 2, wy + grip.second[1] * 2]);
@@ -561,11 +561,33 @@ function avatarHands(ctx, F, sp, ox, oy, weapon, t) {
 /* アバターを canvas に 描く（avatar: {gender, hairColor, skin, …}、jobKey: しょくぎょう、alt: いろちがいの服、
  * weapon: そうびの ぶき、t: 秒（呼吸で 上半身が 1ドット 上下する。省くと 止まった 絵））。
  * 表示の 高さは scale で 決まる（2以下：64、3：96、5以下：128、それより 大きい：256 ピクセル。人の 背たけは その 約8割）。戦闘画面だけは CSS が 決める。 */
+/* ---------- 動きの ための 位置（絵ごと。絵を 直しても ここは 変わらない） ----------
+ * eyes：まばたきで とじる 目の 四角 [x, y, 幅, 高さ]（ゴーグルの 絵には 無い）。
+ * sway：ゆれる 部分の 四角 [x, y, 幅, 高さ, よこの ゆれ, たての ゆれ]（髪の たば など。四角の 中を 1ドット ずらして 描きなおす） */
+var AVATAR_MOTION = {
+  coder_boy:    { eyes: [[21, 18, 3, 2], [30, 18, 2, 2]] },
+  coder_girl:   { eyes: [[17, 18, 3, 2], [27, 18, 3, 2]], sway: [[3, 3, 10, 9, 0, -1]] },
+  creator_boy:  { eyes: [[23, 19, 2, 3], [31, 19, 2, 2]] },
+  creator_girl: { eyes: [[21, 19, 4, 3], [30, 19, 3, 3]] },
+  hacker_boy:   {},
+  hacker_girl:  { sway: [[0, 26, 12, 40, 1, 0]] }
+};
+/* いま している 動き（こうげき・のけぞり）。avatarAct が 始め、時間が 来たら 自分で 終わる */
+var AVATAR_ACT_SEC = { attack: 0.45, hurt: 0.4 };
+function avatarAct(id, type) {
+  var cv = document.getElementById(id);
+  if (!cv || !cv._avatar || !AVATAR_ACT_SEC[type]) return;
+  if (typeof Juice !== "undefined" && Juice.isLow && Juice.isLow()) return;
+  cv._act = { type: type, t0: avatarNow() };
+  avatarLoop();
+}
+function avatarNow() { return (window.performance && performance.now ? performance.now() : Date.now()) / 1000; }
+
 function drawAvatar(canvas, avatar, jobKey, scale, alt, weapon, t) {
   avatar = avatar || {};
   var job = jobDef(jobKey), style = AVATAR_STYLE[job.outfit] || "coder";
-  var name = style + "_" + avatarGender(avatar), sp = AVATAR_SPRITES[name];
-  var spr = avatarSprite(name, avatarColors(avatar, job, alt, style));
+  var name = style + "_" + avatarGender(avatar), sp = AVATAR_SPRITES[name], mo = AVATAR_MOTION[name] || {};
+  var colors = avatarColors(avatar, job, alt, style), spr = avatarSprite(name, colors);
   var hgt = AVATAR_H * (scale <= 2 ? 0.5 : scale <= 3 ? 0.75 : scale <= 5 ? 1 : 2), wid = hgt * AVATAR_W / AVATAR_H;
   var dpr = window.devicePixelRatio || 1, F = Math.max(1, Math.ceil(hgt * dpr / AVATAR_H));
   if (canvas.width !== AVATAR_W * F || canvas.height !== AVATAR_H * F) { canvas.width = AVATAR_W * F; canvas.height = AVATAR_H * F; }
@@ -576,20 +598,57 @@ function drawAvatar(canvas, avatar, jobKey, scale, alt, weapon, t) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   var ox = weapon ? 3 : Math.round((AVATAR_W - sp.w) / 2), oy = AVATAR_H - sp.h - 1;
   var bob = t !== undefined && Math.sin(t * 2.2) > 0.2 ? 1 : 0, waist = Math.round(sp.h * 0.58);
-  ctx.drawImage(spr, 0, 0, sp.w, waist, ox * F, (oy + bob) * F, sp.w * F, waist * F);
+
+  /* こうげき：上半身が 前へ、手と ぶきが いちど 引いて から 前へ 突く。のけぞり：体が うしろへ、手が 下がり、目を とじる */
+  var act = canvas._act, lean = 0, back = 0, mv = null, shut = false;
+  if (act && t !== undefined) {
+    var q = (t - act.t0) / AVATAR_ACT_SEC[act.type];
+    if (q >= 1 || q < 0) canvas._act = null;
+    else if (act.type === "attack") {
+      var wind = -3 * Math.sin(Math.min(1, q / 0.25) * Math.PI), fwd = q > 0.2 ? 11 * Math.sin((q - 0.2) / 0.8 * Math.PI) : 0;
+      mv = [Math.round(wind + fwd), Math.round(-fwd * 0.25)];
+      lean = fwd > 4 ? 2 : fwd > 1 ? 1 : wind < -1.5 ? -1 : 0;
+    } else {
+      var k = Math.sin(q * Math.PI);
+      back = -Math.round(3 * k); lean = -Math.round(1.5 * k); mv = [back, Math.round(4 * k)]; shut = true;
+    }
+  }
+  ox += back;
+
+  ctx.drawImage(spr, 0, 0, sp.w, waist, (ox + lean) * F, (oy + bob) * F, sp.w * F, waist * F);
   ctx.drawImage(spr, 0, waist, sp.w, sp.h - waist, ox * F, (oy + waist) * F, sp.w * F, (sp.h - waist) * F);
+  var ux = ox + lean, uy = oy + bob;        // 上半身の 左上
+
+  /* ゆれる 部分（髪の たば など）：四角の 中を けして、1ドット ずらして 描きなおす */
+  if (mo.sway && t !== undefined) {
+    var ph = Math.sin(t * 1.9) > 0.35 ? 1 : 0;
+    if (ph) mo.sway.forEach(function (r) {
+      ctx.clearRect((ux + r[0]) * F, (uy + r[1]) * F, r[2] * F, r[3] * F);
+      ctx.drawImage(spr, r[0], r[1], r[2], r[3], (ux + r[0] + r[4]) * F, (uy + r[1] + r[5]) * F, r[2] * F, r[3] * F);
+    });
+  }
+  /* まばたき（ときどき 0.15秒 とじる。のけぞりの 間は とじた まま）：目の 四角を はだの 色で ぬり、下に 1本 線 */
+  if (mo.eyes && t !== undefined && (shut || (t + sp.w * 0.37) % 4.3 < 0.15)) {
+    var skin = avatarShade(colors.s || sp.native.s, 0.98);
+    mo.eyes.forEach(function (r) {
+      ctx.fillStyle = "rgb(" + skin[0] + "," + skin[1] + "," + skin[2] + ")";
+      ctx.fillRect((ux + r[0]) * F, (uy + r[1]) * F, r[2] * F, r[3] * F);
+      ctx.fillStyle = "#2a1a1c";
+      ctx.fillRect((ux + r[0]) * F, (uy + r[1] + r[3] - 1) * F, r[2] * F, F);
+    });
+  }
   /* 機器の 画面の 光（半透明で 重ねる。動く 画面では ゆっくり 明滅） */
   if (sp.glow) {
     ctx.save(); ctx.scale(F, F);
-    PixelArt.glow(ctx, ox + sp.glow[0], oy + bob + sp.glow[1], sp.glow[2], sp.glow[3], 0.2 + (t !== undefined ? 0.05 * Math.sin(t * 1.3) : 0));
+    PixelArt.glow(ctx, ux + sp.glow[0], uy + sp.glow[1], sp.glow[2], sp.glow[3], 0.2 + (t !== undefined ? 0.05 * Math.sin(t * 1.3) : 0));
     ctx.restore();
   }
-  if (weapon && typeof PixelIcon !== "undefined" && PixelIcon.ITEMS[weapon.shape]) avatarHands(ctx, F, sp, ox, oy + bob, weapon, t);
+  if (weapon && typeof PixelIcon !== "undefined" && PixelIcon.ITEMS[weapon.shape]) avatarHands(ctx, F, sp, ux, uy, weapon, t, mv);
   /* 動かす キャンバス（戦闘・アバターの 画面・メニュー）は、描いた 内容を おぼえて おいて 下の ループが 描きなおす */
   if (AVATAR_LIVE[canvas.id]) { canvas._avatar = [avatar, jobKey, scale, alt, weapon]; avatarLoop(); }
 }
 
-/* ---------- 動かす（呼吸）。1秒に 4コマ。「ひかえめ」設定では 動かさない ---------- */
+/* ---------- 動かす（呼吸・まばたき・髪の ゆれ）。ふだんは 1秒に 10コマ、こうげき・のけぞりの 間は 毎コマ。「ひかえめ」設定では 動かさない ---------- */
 var AVATAR_LIVE = { "battle-avatar": 1, "avatar-preview": 1, "menu-avatar-img": 1 };
 var avatarLoopOn = false, avatarLast = 0;
 function avatarLoop() {
@@ -597,15 +656,15 @@ function avatarLoop() {
   avatarLoopOn = true;
   (function tick() {
     requestAnimationFrame(tick);
-    var now = (window.performance && performance.now ? performance.now() : Date.now()) / 1000;
-    if (now - avatarLast < 0.25 || document.hidden) return;
-    avatarLast = now;
+    if (document.hidden) return;
+    var now = avatarNow(), slow = now - avatarLast >= 0.1;
+    if (slow) avatarLast = now;
     if (typeof Juice !== "undefined" && Juice.isLow && Juice.isLow()) return;
     Object.keys(AVATAR_LIVE).forEach(function (id) {
       var cv = document.getElementById(id), a = cv && cv._avatar;
-      if (!a || !cv.offsetParent) return;
+      if (!a || !cv.offsetParent || !(slow || cv._act)) return;
       var keep = cv._avatar;
-      drawAvatar(cv, a[0], a[1], a[2], a[3], a[4], now + (id === "menu-avatar-img" ? 1.7 : 0));
+      drawAvatar(cv, a[0], a[1], a[2], a[3], a[4], now + (id === "menu-avatar-img" && !cv._act ? 1.7 : 0));
       cv._avatar = keep;
     });
   })();
