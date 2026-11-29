@@ -461,11 +461,12 @@ function avatarColors(avatar, job, alt, style) {
 var avatarWeaponBuf = null;
 /* ---------- 機器から のびる デジタルの 手 ----------
  * AVATAR_GRIP：ぶきの 形ごとの「にぎる ところ」。そうびアイコン（24×24）の 中の 位置 [x, y]。
- *   hand … "fist"（にぎる）／"pinch"（つまむ）。 second … 2本目の 手が にぎる 位置（弓の 弦）。 shift … 手の 位置を ずらす [x, y]。 */
+ *   hand … "fist"（にぎる）／"pinch"（つまむ）。 second … 2本目の 手が にぎる 位置（弓の 弦）。 shift … 手の 位置を ずらす [x, y]。
+ *   rot … アイコンを 左へ 90度 回す（at は 回した あとの 位置）。 bow … 弓：アイコンの 弦と 矢を 消して、引いた 弦と 長い 矢を 描く。 */
 var AVATAR_GRIP = {
   knife: { at: [6, 18] }, sword: { at: [4, 19] }, spear: { at: [6, 17] }, whip: { at: [5, 18] }, staff: { at: [6, 17] }, axe: { at: [6, 17] },
-  boomerang: { at: [13, 18], hand: "pinch", shift: [6, 4] },
-  bow: { at: [18, 12], second: [3, 12], shift: [31, -3] }
+  boomerang: { at: [9, 16], rot: 1, shift: [3, -1] },                 // ▷ の 向きに 回して、下の うでを にぎる
+  bow: { at: [18, 12], second: [1, 12], shift: [32, -3], bow: 1 }      // 弦を 2本目の 手まで 引いて（＜ の 形）、矢を つがえる
 };
 var AVATAR_HAND = {
   fist: { cx: 5, cy: 5, rows: [
@@ -499,7 +500,12 @@ function avatarHands(ctx, F, sp, ox, oy, weapon, t) {
   var hands = [[hx, hy]];
   if (grip.second) hands.push([wx + grip.second[0] * 2, wy + grip.second[1] * 2]);
   if (!avatarWeaponBuf) avatarWeaponBuf = new PixelArt.Buf(24, 24);
-  avatarWeaponBuf.clear(); PixelIcon.ITEMS[weapon.shape](avatarWeaponBuf, weapon.colors); avatarWeaponBuf.outline();
+  avatarWeaponBuf.clear(); PixelIcon.ITEMS[weapon.shape](avatarWeaponBuf, weapon.colors);
+  if (grip.bow) {                                             // まっすぐな 弦（x 7〜8）と 短い 矢（y 11〜13）を 消す
+    for (var by = 0; by < 24; by++) for (var bx = 0; bx < 24; bx++)
+      if ((bx >= 7 && bx <= 8 && by >= 5 && by <= 19) || (by >= 11 && by <= 13 && bx <= 16)) avatarWeaponBuf.px[by * 24 + bx] = null;
+  }
+  avatarWeaponBuf.outline();
   ctx.save(); ctx.scale(F, F);
   hands.forEach(function (h) {
     PixelArt.glow(ctx, h[0], h[1], 12, gc, 0.18);
@@ -516,8 +522,31 @@ function avatarHands(ctx, F, sp, ox, oy, weapon, t) {
     }
   });
   ctx.globalAlpha = 1; ctx.restore();
-  ctx.drawImage(avatarWeaponBuf.render(), 0, 0, 24, 24, wx * F, wy * F, 48 * F, 48 * F);
+  if (grip.rot) {
+    ctx.save(); ctx.translate(wx * F, (wy + 48) * F); ctx.rotate(-Math.PI / 2);
+    ctx.drawImage(avatarWeaponBuf.render(), 0, 0, 24, 24, 0, 0, 48 * F, 48 * F);
+    ctx.restore();
+  } else ctx.drawImage(avatarWeaponBuf.render(), 0, 0, 24, 24, wx * F, wy * F, 48 * F, 48 * F);
   ctx.save(); ctx.scale(F, F);
+  if (grip.bow) {
+    var nx = hands[1][0], ny = hands[1][1], tipX = wx + 46, k2, n2;
+    /* 弦：弓の 上の 先 → 引く 手 → 下の 先 */
+    [[wx + 16, wy + 8], [wx + 16, wy + 40]].forEach(function (e) {
+      n2 = Math.max(Math.abs(e[0] - nx), Math.abs(e[1] - ny));
+      for (k2 = 0; k2 <= n2; k2++) {
+        var lx = Math.round(nx + (e[0] - nx) * k2 / n2), ly = Math.round(ny + (e[1] - ny) * k2 / n2);
+        ctx.fillStyle = PixelArt.DARK; ctx.fillRect(lx - 1, ly, 3, 1);
+        ctx.fillStyle = "#ece8f4"; ctx.fillRect(lx, ly, 1, 1);
+      }
+    });
+    /* 矢：引く 手から 弓の むこうへ。羽・軸・やじり */
+    ctx.fillStyle = PixelArt.DARK; ctx.fillRect(nx - 5, ny - 2, tipX - nx + 5, 4); ctx.fillRect(tipX - 5, ny - 4, 5, 8); ctx.fillRect(tipX, ny - 2, 3, 4);
+    ctx.fillStyle = "#9a6a3a"; ctx.fillRect(nx - 4, ny - 1, tipX - nx - 1, 2);
+    ctx.fillStyle = "#c79a5e"; ctx.fillRect(nx - 4, ny - 1, tipX - nx - 1, 1);
+    ctx.fillStyle = "#d94f4f"; ctx.fillRect(nx - 4, ny - 1, 4, 2);
+    ctx.fillStyle = "#dfe6f2"; ctx.fillRect(tipX - 4, ny - 3, 2, 6); ctx.fillRect(tipX - 2, ny - 2, 2, 4); ctx.fillRect(tipX, ny - 1, 2, 2);
+    ctx.fillStyle = "#9aa6bd"; ctx.fillRect(tipX - 4, ny, 2, 3); ctx.fillRect(tipX - 2, ny, 2, 2);
+  }
   hands.forEach(function (h) {
     for (var fy = 0; fy < hand.rows.length; fy++) for (var fx = 0; fx < hand.rows[fy].length; fx++) {
       var ch = hand.rows[fy].charAt(fx);
