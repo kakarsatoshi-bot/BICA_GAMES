@@ -41,7 +41,7 @@ function doPost(e) {
 
   switch (body.action) {
     case "sync": return handleSync(body.player);
-    case "getRanking": return handleGetRanking();
+    case "getRanking": return handleGetRanking(body.playerId);
     case "feedback": return handleFeedback(body.feedback);
     case "gradePractical": return handleGradePractical(body.practical);
     default: return jsonResponse({ ok: false, error: "unknown action" });
@@ -82,7 +82,9 @@ function handleSync(player) {
     /* v2.4 で末尾に追加：基本情報 科目B の模試の最高点（examFe は科目A） */
     "examFeB",
     /* v3.1 で末尾に追加：ランキングに出す アバター（英数字と _ . だけの短い文字列）と しょくぎょうレベル */
-    "avatar", "jobLv"
+    "avatar", "jobLv",
+    /* v3.14 で末尾に追加：その行を 書きかえてよい 端末の 合言葉（の ハッシュ）。合言葉そのものは 記録しない */
+    "keyHash"
   ];
   var sheet = getOrCreateSheet(SHEET_PLAYERS, header);
   /* 前の版で作ったシートには末尾の列（examFe・course・examFeB）の見出しが無いので、足りない分だけ書き足す */
@@ -96,13 +98,22 @@ function handleSync(player) {
     if (data[i][0] === player.id) { rowIndex = i + 1; break; }
   }
 
+  /* 上書きの 関所（v3.14〜）：行には、さいしょに 合言葉を 送ってきた 端末の 合言葉（ハッシュ）を おぼえる。
+   * おぼえた あとは、同じ 合言葉を 持つ 端末だけが その 行を 書きかえられる（id を 知っているだけでは 書きかえられない）。
+   * 合言葉の 無い 古い 版の ゲームは、まだ 合言葉を おぼえて いない 行だけ 書きかえられる（次に 新しい 版で 送った ときに おぼえる）。 */
+  var keyCol = header.indexOf("keyHash");
+  var given = player.key ? hashKey_(String(player.key).slice(0, 200)) : "";
+  var stored = rowIndex > 0 ? String(data[rowIndex - 1][keyCol] || "") : "";
+  if (stored && stored !== given) return jsonResponse({ ok: false, error: "key mismatch" });
+
   var row = [
     player.id, player.name, player.klass, player.level, player.xp, player.rank,
     player.stars, player.questsCleared, player.answered, player.correct, player.accuracy,
     player.bossWins, player.finalClear, player.examExcel, player.examWord, new Date(),
     player.examFe || 0, player.course || "",
     player.examFeB || 0,
-    cleanAvatar_(player.avatar), Math.max(0, Math.min(99, Number(player.jobLv) || 0))
+    cleanAvatar_(player.avatar), Math.max(0, Math.min(99, Number(player.jobLv) || 0)),
+    stored || given
   ];
 
   if (rowIndex > 0) {
@@ -111,6 +122,12 @@ function handleSync(player) {
     sheet.appendRow(row);
   }
   return jsonResponse({ ok: true });
+}
+
+/* 合言葉を SHA-256 の 16進文字列に する（シートには これだけを 置く） */
+function hashKey_(key) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, key, Utilities.Charset.UTF_8);
+  return bytes.map(function (b) { return ("0" + (b & 255).toString(16)).slice(-2); }).join("");
 }
 
 /* アバターの文字列は、英数字と _ . - だけを残して 100 文字までにする（ほかの文字は入れない） */
@@ -126,17 +143,19 @@ function cleanAvatar_(v) {
  *    すべて write-only なのとは異なり、これは意図的に「ゲーム内でクラス全員の
  *    ランキングを見せたい」という要望に応えて追加したもの。
  *    生徒ID・正答数など、発表に不要な内部情報は返さない。
+ *    （v3.14〜）id は 返さない。「自分の 行」の しるしは、たずねてきた 人の id（playerId）と 合う 行に me: true を 付けて 返す。
+ *    id を 返すと、それを 使って ほかの 生徒の 成績を 書きかえられて しまう ため。
  * ======================================================= */
-function handleGetRanking() {
+function handleGetRanking(playerId) {
   var playersSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_PLAYERS);
   if (!playersSheet) return jsonResponse({ ok: true, ranking: [] });
 
-  return jsonResponse({ ok: true, ranking: getSortedRankingRows_(playersSheet) });
+  return jsonResponse({ ok: true, ranking: getSortedRankingRows_(playersSheet, playerId) });
 }
 
 /* Playersシートを読み、レベル→XPの順で並べ替えた「発表用の項目だけ」の配列を返す。
  * generateRankingPdf() と handleGetRanking() の両方から使う共通ロジック。 */
-function getSortedRankingRows_(playersSheet) {
+function getSortedRankingRows_(playersSheet, myId) {
   var data = playersSheet.getDataRange().getValues();
   var header = data[0];
   var colIndex = {};
@@ -153,7 +172,7 @@ function getSortedRankingRows_(playersSheet) {
     var accuracy = r[colIndex.accuracy];
     return {
       rank: i + 1,
-      id: r[colIndex.id],
+      me: !!myId && r[colIndex.id] === myId,
       name: r[colIndex.name],
       klass: r[colIndex.klass],
       level: r[colIndex.level],

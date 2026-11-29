@@ -294,11 +294,29 @@ function clearedCount() {
 }
 
 /* ---------- サーバー同期 ---------- */
+/* 成績の 行を 書きかえてよい 端末の 合言葉。この 端末の セーブにだけ 置き、成績と いっしょに 送る。
+ * サーバーは さいしょに 届いた 合言葉を その 行に おぼえ、ちがう 合言葉からの 上書きを ことわる（gas/mos_quest_backend.gs の handleSync）。 */
+function playerKey() {
+  if (!save.player.key) {
+    var out = "", i;
+    try {
+      var a = new Uint8Array(16);
+      window.crypto.getRandomValues(a);
+      for (i = 0; i < a.length; i++) out += ("0" + a[i].toString(16)).slice(-2);
+    } catch (e) {
+      for (i = 0; i < 32; i++) out += Math.floor(Math.random() * 16).toString(16);
+    }
+    save.player.key = out;
+    persist();
+  }
+  return save.player.key;
+}
 function syncNow() {
   if (!save) return;
   var li = levelInfo(save.xp);
   Api.syncProfile({
     id: save.player.id,
+    key: playerKey(),
     name: save.player.name,
     klass: save.player.klass,
     level: li.level,
@@ -4015,11 +4033,11 @@ function openRanking() {
       return;
     }
     $("#ranking-note").textContent = "";
-    var myId = save.player.id;
+    var myId = save.player.id;      // 「自分の 行」は サーバーが me で 知らせる。r.id は、GAS を 入れかえる 前の 古い 返事の ため
     var box = $("#ranking-list");
     ranking.forEach(function (r) {
       var row = document.createElement("div");
-      row.className = "ranking-row window" + (r.id === myId ? " me" : "");
+      row.className = "ranking-row window" + (r.me || (r.id && r.id === myId) ? " me" : "");
       var rankEl = document.createElement("span");
       rankEl.className = "ranking-rank";
       rankEl.textContent = r.rank <= 3 ? ["🥇", "🥈", "🥉"][r.rank - 1] : r.rank;
@@ -4047,7 +4065,7 @@ function openRanking() {
       row.appendChild(info);
       box.appendChild(row);
     });
-  });
+  }, save.player.id);
 }
 
 /* =========================================================
