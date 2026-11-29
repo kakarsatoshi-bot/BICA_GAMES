@@ -444,6 +444,68 @@ function avatarAltColor(hex) {
   return "#" + f(0) + f(8) + f(4);
 }
 
+/* アバターを 高解像度（32×40）で 描く（v3.9〜）。モンスター・背景の ドットの こまかさに 合わせる。
+ * 16×20 の 絵（体・服・髪・かぶりもの・ぶきを 重ねた grid）は そのまま 使い、
+ *   1. ななめの 線を なめらかに しながら 2倍に する（となりの 色を 見て 角を うめる）
+ *   2. 太い 黒の りんかく（B）は、外がわを けずって 1ドットの 輪郭線に、内がわの 線は 細い かげの 線に する
+ *   3. 左上から 光が 当たる ように、ふちに ひかりと かげを つける
+ * 表示の 大きさは まえと 同じ（16×scale × 20×scale）。戦闘画面の アバターだけは CSS が 高さを 決める。 */
+var avatarBuf = null;
+function drawAvatarHD(canvas, grid, col, scale) {
+  var P = PixelArt, W = AVATAR_W, H = AVATAR_H, W2 = W * 2, H2 = H * 2, x, y, i;
+  if (!avatarBuf) avatarBuf = new P.Buf(W2, H2);
+  var b = avatarBuf;
+  b.clear();
+  function k(xx, yy) { return xx < 0 || yy < 0 || xx >= W || yy >= H ? "." : grid[yy][xx]; }
+  function isT(ch) { return !col[ch]; }
+  /* 1. 2倍（角を うめる） */
+  var big = new Array(W2 * H2);
+  for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+    var E = k(x, y), U = k(x, y - 1), L = k(x - 1, y), R = k(x + 1, y), D = k(x, y + 1), e = [E, E, E, E];
+    if (U !== D && L !== R) { if (L === U) e[0] = L; if (U === R) e[1] = R; if (L === D) e[2] = L; if (D === R) e[3] = R; }
+    big[(2 * y) * W2 + 2 * x] = e[0]; big[(2 * y) * W2 + 2 * x + 1] = e[1];
+    big[(2 * y + 1) * W2 + 2 * x] = e[2]; big[(2 * y + 1) * W2 + 2 * x + 1] = e[3];
+  }
+  /* 2. 色を 置く。りんかく（B）は 細く する */
+  var DARK = P.C(P.DARK);
+  for (y = 0; y < H2; y++) for (x = 0; x < W2; x++) {
+    var ch = big[y * W2 + x];
+    if (isT(ch)) continue;
+    if (ch !== "B") { b.px[y * W2 + x] = P.C(col[ch]); continue; }
+    var sx = x >> 1, sy = y >> 1, ix = x & 1, iy = y & 1;
+    var l = k(sx - 1, sy), r = k(sx + 1, sy), u = k(sx, sy - 1), d = k(sx, sy + 1);
+    if ((ix === 0 && isT(l)) || (ix === 1 && isT(r)) || (iy === 0 && isT(u)) || (iy === 1 && isT(d))) continue;   // 外がわは けずる
+    var cand = [ix ? r : l, iy ? d : u, ix ? l : r, iy ? u : d], f = null;
+    for (i = 0; i < 4; i++) if (!isT(cand[i]) && cand[i] !== "B" && cand[i] !== "K") { f = cand[i]; break; }
+    if (!f) { b.px[y * W2 + x] = DARK; continue; }
+    if (!(isT(l) || isT(r) || isT(u) || isT(d))) {
+      var vert = u === "B" || d === "B", horz = l === "B" || r === "B";
+      if ((vert && horz) || (vert && ix === 0) || (horz && iy === 0) || (!vert && !horz && ix === 0 && iy === 0)) {
+        b.px[y * W2 + x] = P.mix(col[f], DARK, 0.6); continue;
+      }
+    }
+    b.px[y * W2 + x] = P.C(col[f]);
+  }
+  /* 3. ふちの ひかりと かげ */
+  var mask = b.px.map(function (c) { return !!c; });
+  function m(xx, yy) { return xx >= 0 && yy >= 0 && xx < W2 && yy < H2 && mask[yy * W2 + xx]; }
+  for (y = 0; y < H2; y++) for (x = 0; x < W2; x++) {
+    var c = b.px[y * W2 + x];
+    if (!c || c === DARK || (c[0] + c[1] + c[2] < 110)) continue;
+    if (!m(x - 1, y) || !m(x, y - 1)) b.px[y * W2 + x] = P.mix(c, "#fff3c4", 0.3);
+    else if (!m(x + 1, y) || !m(x, y + 1)) b.px[y * W2 + x] = P.mix(c, "#1b1238", 0.32);
+  }
+  b.outline();
+  var src = b.render(), dpr = window.devicePixelRatio || 1, F = Math.max(1, Math.ceil(W * scale * dpr / W2));
+  canvas.width = W2 * F; canvas.height = H2 * F;
+  if (canvas.id !== "battle-avatar") { canvas.style.width = W * scale + "px"; canvas.style.height = H * scale + "px"; }
+  canvas.style.imageRendering = "auto";
+  var ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+}
+
 /* アバターを canvas に描く（avatar: {hair, hairColor, skin, eyes}、jobKey: しょくぎょう、alt: いろちがいの服、
  * weapon: 手に持たせる ぶき（js/items.js の そうび。無ければ 持たない）） */
 function drawAvatar(canvas, avatar, jobKey, scale, alt, weapon) {
@@ -479,6 +541,7 @@ function drawAvatar(canvas, avatar, jobKey, scale, alt, weapon) {
     G: job.headColors ? job.headColors[0] : "#2a2a3a", g: job.headColors ? job.headColors[1] : "#e05252", L: "#7ab0f0"
   };
   if (held) { col.w1 = weapon.colors[0]; col.w2 = weapon.colors[1]; col.w3 = weapon.colors[2]; }
+  if (typeof PixelArt !== "undefined") { drawAvatarHD(canvas, grid, col, scale); return; }
   canvas.width = AVATAR_W * scale;
   canvas.height = AVATAR_H * scale;
   var ctx = canvas.getContext("2d");
