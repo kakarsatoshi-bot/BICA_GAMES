@@ -1495,3 +1495,10 @@ tr.vx-jump td, tr.vx-jump th { border-top: 3px double #888 !important; }
 .vu .vis-note, .vx-outer > .vis-note { color: #333; padding: 2px 6px; }
 .vis-panel > .vx-outer > .vis-note { color: #cfd6e4; }
 .vd-li { white-space: pre-wrap; }
+/* 図のある問題（PC）：左に図・右に選択肢（選択肢は1列にして読みやすく） */
+@media (min-width: 900px) {
+  #screen-battle .battle-body.vis-side { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  #screen-battle .battle-body.vis-side .battle-vis { margin: 0; }
+  #screen-battle .battle-body.vis-side .vis { justify-content: flex-start; }
+  #screen-battle .battle-body.vis-side .choices { grid-template-columns: 1fr !important; }
+}

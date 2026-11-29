@@ -1610,6 +1610,19 @@ function measureBattleTop() {
   document.documentElement.style.setProperty("--battle-top-h", h + "px");
 }
 /* 図などがある問題か どうかで、2段目を2列にするか 1列にするかを切りかえる */
+/* 図の置き場所：PC の はば（900px 以上）では「図｜選択肢」と横に並べる（IPA の長文と同じ左右の並び）。
+ * スマホなど せまい画面では、選択肢の すぐ上に置く */
+function placeVis(q) {
+  var box = $("#battle-vis"), side = $("#battle-side"), main = $("#battle-main"), body = $("#battle-body");
+  var wide = !!q.vis && !hasHeavyVisual(q) && window.matchMedia && window.matchMedia("(min-width: 900px)").matches;
+  if (wide) {
+    if (box.parentNode !== side) side.appendChild(box);
+    body.classList.remove("no-side");
+  } else if (box.parentNode !== main) {
+    main.insertBefore(box, main.firstChild);
+  }
+  body.classList.toggle("vis-side", wide);
+}
 function layoutAfterPassage(hasPassage) {
   $("#battle-body").classList.toggle("no-side", !hasPassage);
   $("#battle-side").scrollTop = 0;
@@ -1623,6 +1636,7 @@ function layoutAfterPassage(hasPassage) {
 function renderQuestionVisual(q) {
   renderPassage(q);
   Vis.render($("#battle-vis"), q.vis || null);   /* 問題の図（まえ → あと）。js/visuals.js */
+  placeVis(q);
   if (!q.id) { renderSource(q); renderNotationButton(null); }   /* 次の問題へ行くとき（renderQuestionVisual({})）は出典・記述形式のボタンも片づける */
   var hotspotBox = $("#hotspot-stage");
   var stage = $("#battle-stage");
