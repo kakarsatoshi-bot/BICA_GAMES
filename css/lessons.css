@@ -3,13 +3,48 @@
  * 絵の ぶたい（.lesson-stage）の 中は、ぶたいの はばに あわせて のびちぢみする（cqw）。
  * ========================================================= */
 
-/* ---------- 画面の わく ---------- */
-.lesson-head { display: flex; align-items: center; gap: 8px; margin: 6px 0 4px; }
+/* ---------- 画面の わく ----------
+ * スクロールしなくても ぜんぶ 見えるように、画面の高さに あわせる。
+ * ぶたい（16:10）は、のこった 高さと はばの どちらにも おさまる 大きさに なる（.lesson-stage-wrap の cqw・cqh）。
+ * 下の 60px は #app の 下の あき。右下の ボタン（♪・📮）が かさならないよう、せまい画面では さらに あける */
+#screen-lesson.active {
+  display: flex; flex-direction: column;
+  height: calc(100vh - 124px); height: calc(100dvh - 124px);
+  min-height: 360px;
+}
+@media (min-width: 700px) {
+  /* PC：右下の ボタンの はばだけ 左右を あけて（かさならない）、そのぶん 高さを ぜんぶ つかう */
+  .in-lesson #app { max-width: min(1000px, calc(100vw - 360px)); }
+  #screen-lesson.active { height: calc(100vh - 72px); height: calc(100dvh - 72px); }
+}
+#screen-lesson > * { flex-shrink: 0; }
+#screen-lesson > .lesson-stage-wrap { flex: 1 1 0; }
+.lesson-stage-wrap {
+  flex: 1 1 auto; min-height: 120px;
+  container-type: size;
+  display: flex; align-items: center; justify-content: center;
+}
+.lesson-head { display: flex; align-items: center; gap: 8px; margin: 2px 0 2px; }
 .lesson-head .btn { width: auto; margin: 0; padding: 4px 12px; font-size: 18px; }
 .lesson-title { flex: 1; font-size: 18px; color: var(--key); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #lesson-voice.is-on { border-color: var(--accent); color: var(--accent); }
 
-.lesson-dots { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.lesson-dots { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
+
+/* いまの番の帯：👀 おてほん（あお）／✋ きみの ばん（きいろ・ひかる）／❓ クイズ（ピンク）／⭕ できた（みどり） */
+.lesson-mode {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  margin: 0 0 6px; padding: 4px 12px; border-radius: 8px;
+  font-size: 18px; line-height: 1.4; border: 3px solid;
+}
+.ls-mode-icon { font-size: 22px; }
+.ls-mode-main { font-size: 20px; letter-spacing: 1px; }
+.ls-mode-sub { font-size: 14px; opacity: .85; }
+.ls-mode-see { border-color: var(--accent); background: #0e2a3e; color: #bff4ff; }
+.ls-mode-do { border-color: var(--key); background: #3a2e05; color: var(--key); animation: lsModeDo 1s ease-in-out infinite; }
+.ls-mode-quiz { border-color: #ff8fd0; background: #3a1230; color: #ffc4e8; }
+.ls-mode-ok, .ls-mode-clear { border-color: var(--ok); background: #0d3a1e; color: var(--ok); }
+@keyframes lsModeDo { 50% { box-shadow: 0 0 0 4px rgba(255, 210, 59, .35); } }
 .ls-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #6a6a9a; background: transparent; display: inline-block; }
 .ls-dot-see { border-color: var(--accent); }
 .ls-dot-do { border-color: var(--key); border-radius: 3px; }
@@ -22,7 +57,7 @@
 /* ---------- ぶたい ---------- */
 .lesson-stage {
   position: relative;
-  width: 100%;
+  width: min(100cqw, 160cqh);
   aspect-ratio: 16 / 10;
   container-type: inline-size;
   background: radial-gradient(circle at 50% 30%, #23235a, #12123a 70%);
@@ -37,26 +72,53 @@
   image-rendering: auto;
   -webkit-font-smoothing: antialiased;
 }
-.lesson-stage.ls-kind-do { border-color: var(--key); }
+.lesson-stage.ls-kind-see { border-color: var(--accent); cursor: default; }
+.lesson-stage.ls-kind-see > * { pointer-events: none; }   /* おてほんは 見るだけ（さわっても なにも おきない） */
+.lesson-stage.ls-kind-do { border-color: var(--key); animation: lsStageDo 1.2s ease-in-out infinite; }
+.lesson-stage.ls-kind-do.ls-done { border-color: var(--ok); animation: none; }
 .lesson-stage.ls-kind-quiz { border-color: #ff8fd0; }
+@keyframes lsStageDo { 50% { box-shadow: 0 0 0 3px var(--winbg), 0 0 0 8px rgba(255, 210, 59, .55); } }
+
+/* ✋ きみの ばん！（さわる番に かわったとき、ぶたいの まんなかに 大きく） */
+.ls-turn {
+  position: absolute; left: 50%; top: 50%; z-index: 11; pointer-events: none;
+  display: flex; align-items: center; gap: 1.6cqw;
+  padding: 1.6cqw 4cqw; border-radius: 2cqw;
+  background: rgba(20, 16, 2, .88); border: .6cqw solid var(--key); color: var(--key);
+  transform: translate(-50%, -50%);
+  animation: lsTurn 1.3s ease-out forwards;
+}
+.ls-turn-icon { font-size: 9cqw; line-height: 1; }
+.ls-turn-text { font-size: 6cqw; white-space: nowrap; }
+@keyframes lsTurn {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  25% { transform: translate(-50%, -50%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(.96); }
+}
 .lesson-stage.ls-shake { animation: lsShake .35s; }
 @keyframes lsShake { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
 
 /* ---------- ひとこと・ボタン ---------- */
 .lesson-cap {
   display: flex; align-items: center; justify-content: center; gap: 10px;
-  min-height: 56px; margin: 10px 0 8px; padding: 8px 12px;
+  min-height: 48px; margin: 8px 0 6px; padding: 6px 12px;
   background: var(--winbg); border: 3px solid #4a4a7a; border-radius: 8px;
   font-size: 19px; line-height: 1.45; text-align: center; cursor: pointer;
 }
 .ls-kind { font-size: 24px; flex-shrink: 0; }
+.ls-cap-see { border-color: var(--accent); }
+.ls-cap-do { border-color: var(--key); background: #1e1904; }
+.ls-cap-quiz { border-color: #ff8fd0; }
+.ls-cap-clear { border-color: var(--ok); }
 .ls-cap-text { word-break: keep-all; overflow-wrap: anywhere; }
 
-.lesson-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 8px 0; }
+.lesson-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 0 0 6px; }
 .ls-choice {
   position: relative;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-  min-height: 100px; padding: 12px 8px;
+  min-height: 84px; padding: 8px 8px;
   background: var(--winbg); color: var(--white);
   border: 4px solid var(--white); border-radius: 10px;
   font-family: inherit; cursor: pointer;
@@ -76,7 +138,7 @@
 .ls-after { margin: 0; }
 .ls-after-main { border-color: var(--key); color: var(--key); grid-column: 1 / -1; font-size: 18px; }
 
-.lesson-nav { display: flex; gap: 12px; margin-top: 6px; }
+.lesson-nav { display: flex; gap: 12px; margin-top: 0; }
 .lesson-nav .btn { margin: 0; font-size: 26px; padding: 6px 0; text-align: center; }
 #lesson-prev { flex: 1; }
 #lesson-next { flex: 2; }
@@ -409,9 +471,7 @@
 .lesson-card-kinds { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .lesson-card-kinds .ls-dot { width: 10px; height: 10px; }
 .menu-lesson .menu-lesson-prog { color: #c8c8e8; }
-@media (min-width: 900px) {
-  .in-lesson #app { max-width: 900px; }   /* PC では 絵の ぶたいを 大きく */
-}
+
 .lesson-bridge { border-color: var(--accent); }
 .lesson-bridge .quest-name { color: var(--accent); }
 
@@ -419,7 +479,19 @@
 .course-card.is-beginner { border-color: var(--ok); }
 .course-beginner-tag { display: inline-block; font-size: 12px; color: #111; background: var(--ok); border-radius: 4px; padding: 0 6px; margin-top: 2px; letter-spacing: 0; }
 
+/* ひくい画面（ノートPC で 拡大している など）：まわりを つめて、ぶたいを 大きく */
+@media (max-height: 760px) {
+  .lesson-mode { font-size: 15px; padding: 2px 10px; margin-bottom: 4px; }
+  .ls-mode-main { font-size: 17px; }
+  .ls-mode-icon { font-size: 18px; }
+  .lesson-cap { min-height: 40px; font-size: 16px; margin: 6px 0 4px; padding: 4px 10px; }
+  .lesson-nav .btn { font-size: 20px; padding: 2px 0; }
+  .ls-choice { min-height: 64px; padding: 4px; }
+  .ls-choice-pic { font-size: 34px; }
+  .ls-choice-text { font-size: 26px; }
+}
 @media (max-width: 480px) {
+  .ls-mode-sub { display: none; }
   .lesson-cap { font-size: 16px; }
   .ls-choice { min-height: 84px; }
   .ls-choice-pic { font-size: 38px; }
