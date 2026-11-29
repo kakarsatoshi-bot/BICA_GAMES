@@ -1272,7 +1272,11 @@ var Lesson = (function () {
     if (!cur || cur.ok) return;
     cur.ok = true;
     Sound.correct();
+    renderMode("ok");
     var stage = document.getElementById("lesson-stage");
+    stage.classList.add("ls-done");
+    var turn = stage.querySelector(".ls-turn");
+    if (turn) turn.remove();
     var ok = el("div", "ls-ok", "⭕", stage);
     ok.setAttribute("aria-label", "できた");
     if (typeof Juice !== "undefined") Juice.sparkle(stage, { n: 14 });
@@ -1293,6 +1297,23 @@ var Lesson = (function () {
   }
 
   var KIND_ICON = { see: "👀", "do": "✋", quiz: "❓" };
+  /* ぶたいの上の帯：いまは 見るだけ か、じぶんが さわる番 か を、色と 絵で はっきり 分ける */
+  var MODE = {
+    see:  ["👀", "おてほん", "みてね"],
+    "do": ["✋", "きみの ばん！", "やってみよう"],
+    quiz: ["❓", "クイズ", "えらんでね"],
+    ok:   ["⭕", "できた！", "▶ で つぎへ"],
+    clear: ["🎉", "クリア！", ""]
+  };
+  function renderMode(kind) {
+    var bar = document.getElementById("lesson-mode");
+    var m = MODE[kind];
+    bar.className = "lesson-mode ls-mode-" + kind;
+    bar.innerHTML = "";
+    el("span", "ls-mode-icon", m[0], bar);
+    el("span", "ls-mode-main", m[1], bar);
+    if (m[2]) el("span", "ls-mode-sub", m[2], bar);
+  }
   function renderStep() {
     clearStep();
     var step = cur.chap.steps[cur.idx];
@@ -1301,7 +1322,9 @@ var Lesson = (function () {
     stage.innerHTML = "";
     stage.className = "lesson-stage ls-kind-" + step.kind;
     renderDots();
+    renderMode(step.kind);
     var cap = document.getElementById("lesson-cap");
+    cap.className = "lesson-cap ls-cap-" + step.kind;
     cap.innerHTML = "";
     el("span", "ls-kind ls-kind-" + step.kind, KIND_ICON[step.kind], cap);
     /* ひとことの 先頭に しるし（👀✋❓）と 同じ 絵文字が あれば 1つに する */
@@ -1323,6 +1346,12 @@ var Lesson = (function () {
     scene(c, step);
     if (step.kind === "quiz") renderChoices(c, step, choices);
     if (step.kind === "do") {
+      /* 「きみの ばん！」を ぶたいの まんなかに 大きく出して、見る番から さわる番に かわったことを 知らせる */
+      var turn = el("div", "ls-turn", null, stage);
+      el("span", "ls-turn-icon", "✋", turn);
+      el("span", "ls-turn-text", "きみの ばん！", turn);
+      Sound.heal();
+      c.after(1300, function () { turn.remove(); });
       /* しばらく できなかったら、👆 が おてほんを 見せる（くりかえし） */
       var idle = function () { if (!cur.ok) { c.hint(); c.after(7000, idle); } };
       c.after(6000, idle);
@@ -1387,6 +1416,7 @@ var Lesson = (function () {
     var stage = document.getElementById("lesson-stage");
     stage.innerHTML = "";
     stage.className = "lesson-stage ls-kind-clear";
+    renderMode("clear");
     document.getElementById("lesson-dots").querySelectorAll(".ls-dot").forEach(function (d) { d.classList.add("past"); d.classList.remove("now"); });
     var box = el("div", "ls-clear", null, stage);
     el("div", "ls-clear-stamp", chap.icon, box);
@@ -1395,6 +1425,7 @@ var Lesson = (function () {
     chap.steps.forEach(function (s) { el("span", null, s.kind === "quiz" ? "⭐" : s.kind === "do" ? "✋" : "👀", stars); });
     if (first) el("div", "ls-clear-xp", "＋" + LESSON_XP + " EXP　🪙＋" + LESSON_MEDALS, box);
     var cap = document.getElementById("lesson-cap");
+    cap.className = "lesson-cap ls-cap-clear";
     cap.innerHTML = "";
     el("span", "ls-cap-text", "🎉 " + chap.name, cap);
     Sound.clear();
