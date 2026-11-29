@@ -390,7 +390,7 @@ function avatarAltColor(hex) {
  *   もとの 絵の しょくぎょう（プログラマー・Webデザイナー・ホワイトハッカー）と、ちゃいろの 髪・ふつうの はだ は、もとの 色の まま 出す。
  * ぶきを そうび して いる ときは、せなかに せおう（体の うしろに 大きく 描く）。
  * かみがた・め は 絵に 描きこまれて いるので えらべない（データは セーブの ために 残して ある）。 */
-var AVATAR_W = 76, AVATAR_H = 106;   // 1体を 置く わく（左は せおった ぶきの ために あけて ある）
+var AVATAR_W = 88, AVATAR_H = 106;   // 1体を 置く わく（左は せおった ぶきの ために あけて ある）
 var AVATAR_STYLE = { hoodie: "coder", jacket: "creator", vest: "creator", stripe: "creator", coat: "hacker", suit: "hacker", cape: "hacker" };
 var AVATAR_NATIVE_JOB = { coder: "programmer", creator: "web", hacker: "whitehacker" };
 
@@ -475,17 +475,23 @@ function drawAvatar(canvas, avatar, jobKey, scale, alt, weapon, t) {
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   var ox = AVATAR_W - sp.w - 2, oy = AVATAR_H - sp.h - 1;
-  /* せなかの ぶき（そうびアイコンを 2倍に して、体の うしろへ） */
+  /* せなかの ぶき（そうびアイコンを 2倍に。柄が 肩の 上、先が せなかの ななめ下へ 出る） */
   if (weapon && typeof PixelIcon !== "undefined" && PixelIcon.ITEMS[weapon.shape]) {
     if (!avatarWeaponBuf) avatarWeaponBuf = new PixelArt.Buf(24, 24);
     avatarWeaponBuf.clear(); PixelIcon.ITEMS[weapon.shape](avatarWeaponBuf, weapon.colors); avatarWeaponBuf.outline();
-    ctx.save(); ctx.translate((ox + 12) * F, (oy + 16) * F); ctx.scale(-1, 1);          // 左上へ 向ける
-    ctx.drawImage(avatarWeaponBuf.render(), 0, 0, 24, 24, -18 * F, 0, 48 * F, 48 * F);
+    ctx.save(); ctx.translate((ox + 20) * F, (oy + 66) * F); ctx.scale(-1, -1);        // 上下左右を 返す：柄を 上、先を 左下へ
+    ctx.drawImage(avatarWeaponBuf.render(), 0, 0, 24, 24, 0, 0, 48 * F, 48 * F);
     ctx.restore();
   }
   var bob = t !== undefined && Math.sin(t * 2.2) > 0.2 ? 1 : 0, waist = Math.round(sp.h * 0.58);
   ctx.drawImage(spr, 0, 0, sp.w, waist, ox * F, (oy + bob) * F, sp.w * F, waist * F);
   ctx.drawImage(spr, 0, waist, sp.w, sp.h - waist, ox * F, (oy + waist) * F, sp.w * F, (sp.h - waist) * F);
+  /* 機器の 画面の 光（半透明で 重ねる。動く 画面では ゆっくり 明滅） */
+  if (sp.glow) {
+    ctx.save(); ctx.scale(F, F);
+    PixelArt.glow(ctx, ox + sp.glow[0], oy + bob + sp.glow[1], sp.glow[2], sp.glow[3], 0.2 + (t !== undefined ? 0.05 * Math.sin(t * 1.3) : 0));
+    ctx.restore();
+  }
   /* 動かす キャンバス（戦闘・アバターの 画面・メニュー）は、描いた 内容を おぼえて おいて 下の ループが 描きなおす */
   if (AVATAR_LIVE[canvas.id]) { canvas._avatar = [avatar, jobKey, scale, alt, weapon]; avatarLoop(); }
 }

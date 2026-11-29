@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 S = 3.5   # にせドットの 大きさ（もとの 画像での ピクセル数）
 NAMES = ["coder_boy", "creator_boy", "hacker_boy", "coder_girl", "creator_girl", "hacker_girl"]
-BOXES = [(100, 112, 335, 455), (500, 90, 705, 455), (905, 80, 1140, 455), (100, 500, 335, 890), (500, 500, 705, 890), (900, 495, 1140, 890)]
+BOXES = [(80, 78, 345, 462), (480, 78, 725, 462), (880, 70, 1160, 462), (80, 488, 345, 894), (480, 488, 725, 894), (880, 484, 1160, 894)]
 
 def brown(h, l, s, lo=12, hi=50, smin=5): return (h <= 45 or h >= 330) and lo < l < hi and s >= smin
 def skin(h, l, s, lmin=48): return 12 <= h <= 38 and l > lmin and s > 20
@@ -28,9 +28,9 @@ def skin(h, l, s, lmin=48): return 12 <= h <= 38 and l > lmin and s > 20
 # 役わりの 規則：(役わり, [(x0, y0, x1, y1), ...], 色の 条件(h 0〜360, l 0〜100, s 0〜100))。上から 順に 見て、さいしょに 合った もの。
 RULES = {
     "coder_boy": [
-        ("s", [(12, 7, 34, 25), (16, 36, 46, 54)], skin),
-        ("h", [(6, 0, 37, 12), (6, 8, 15, 22), (30, 4, 38, 13)], brown),
-        ("o", [(2, 22, 36, 62)], lambda h, l, s: 200 <= h <= 245 and 8 < l < 42 and s > 12),
+        ("s", [(12, 12, 34, 30), (16, 41, 46, 59)], skin),
+        ("h", [(6, 0, 37, 17), (6, 13, 15, 27), (30, 9, 38, 18)], brown),
+        ("o", [(2, 27, 36, 67)], lambda h, l, s: 200 <= h <= 245 and 8 < l < 42 and s > 12),
     ],
     "coder_girl": [
         ("s", [(12, 12, 35, 30), (18, 40, 44, 56)], lambda h, l, s: skin(h, l, s, 58)),
@@ -59,6 +59,8 @@ RULES = {
         ("o", [(9, 0, 46, 13), (9, 12, 20, 24), (38, 12, 46, 24), (9, 24, 44, 73)], lambda h, l, s: l > 54 and 150 <= h <= 220 and not (h < 176 and s > 30)),
     ],
 }
+# 機器の 画面の 光（ゲームが 半透明で 描く）：[中心x, 中心y, 半径, 色]
+GLOW = {"coder_boy": [43, 42, 13, "#7dffa0"], "coder_girl": [39, 38, 13, "#7dffa0"]}   # スマホの 立体映像は 絵に 入って いるので 足さない
 LEVELS = 7        # 役わりの ある ドットの、明るさの 段階の 数
 FIXED_COLORS = 30 # そのままの ドットの 色数
 CHARS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+-*/<>"
@@ -98,7 +100,10 @@ def extract():
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     beige = (r > 180) & (g > 172) & (b > 140) & ((r - b) > 14) & ((r - b) < 62) & (np.abs(r - g) < 20)
     shadow = (np.abs(r - 128) < 22) & (np.abs(g - 119) < 22) & (np.abs(b - 102) < 24) & ((r - b) > 8)
-    bgm = beige | shadow
+    # 機器の まわりの ぼんやり した 光（背景と まざった うすい 黄緑・水色）も 背景と して 落とす。光は ゲームが 描き直す
+    mn = np.minimum(np.minimum(r, g), b)
+    halo = (mn > 105) & ((g - r) > 6) & ((g - b) > 4)        # 黄緑（ノートPC）。水色（スマホの 立体映像）は 絵の 一部なので 残す
+    bgm = beige | shadow | halo
     out = {}
     for name, (x0, y0, x1, y1) in zip(NAMES, BOXES):
         sub = a[y0:y1, x0:x1]; fg = largest(~flood(bgm[y0:y1, x0:x1]))
@@ -112,8 +117,47 @@ def extract():
                 px = sub[ys:ye, xs:xe].reshape(-1, 3)[cm]; keys = [tuple(v) for v in (px // 24)]
                 best = collections.Counter(keys).most_common(1)[0][0]
                 spr[j, i, :3] = px[[k == best for k in keys]].mean(axis=0); spr[j, i, 3] = 255
-        im = Image.fromarray(spr, "RGBA"); out[name] = im.crop(im.getbbox()).copy()
+        bb = Image.fromarray(spr, "RGBA").getbbox()
+        if bb[0] <= 0 or bb[1] <= 0 or bb[2] >= nw or bb[3] >= nh:      # わくの 端に ふれて いる = 絵が 切れて いる
+            raise SystemExit("%s: 切り出しの わく（BOXES）から はみ出して います %s / %s" % (name, bb, (nw, nh)))
+        spr = clean(spr[bb[1]:bb[3], bb[0]:bb[2]].copy())
+        out[name] = Image.fromarray(spr, "RGBA")
     return out
+
+def is_bg(c):
+    """背景（ベージュ・光）が にじんだ 色か"""
+    r, g, b = int(c[0]), int(c[1]), int(c[2]); mn = min(r, g, b)
+    if r > 150 and g > 140 and 8 < r - b < 75 and abs(r - g) < 26: return True                     # ベージュ
+    if mn > 95 and g - r > 6 and g - b > 4: return True                                            # 光（黄緑）
+    return False
+
+def clean(spr):
+    """ふちに 残った 背景の にじみ（白っぽい 点）を けずり、服の 中の 孤立した 明るい 点を ならす"""
+    h, w = spr.shape[:2]
+    def nb4(y, x): return [(y + dy, x + dx) for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+    def opaque(y, x): return 0 <= y < h and 0 <= x < w and spr[y, x, 3] > 0
+    for _ in range(3):
+        kill = [(y, x) for y in range(h) for x in range(w) if spr[y, x, 3] and is_bg(spr[y, x, :3]) and any(not opaque(ny, nx) for ny, nx in nb4(y, x))]
+        if not kill: break
+        for y, x in kill: spr[y, x] = 0
+    # けずった あとに 浮いた かけらを 落とす
+    keep = largest(spr[..., 3] > 0); spr[~keep] = 0
+    lum = spr[..., :3].astype(int).sum(axis=2) / 3
+    for y in range(int(h * 0.3), h - 1):
+        for x in range(1, w - 1):
+            if not spr[y, x, 3]: continue
+            ns = [(y + dy, x + dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if (dy or dx) and opaque(y + dy, x + dx)]
+            if len(ns) < 6: continue
+            if lum[y, x] > 150 and all(lum[y, x] - lum[ny, nx] > 55 for ny, nx in ns):
+                spr[y, x, :3] = np.median(np.array([spr[ny, nx, :3] for ny, nx in ns]), axis=0)
+    # ふちに ぽつんと 残った 白い 点
+    for y in range(h):
+        for x in range(w):
+            if not spr[y, x, 3] or lum[y, x] < 165: continue
+            ns = [(y + dy, x + dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if (dy or dx) and opaque(y + dy, x + dx)]
+            if len(ns) < 8 and ns and all(lum[y, x] - lum[ny, nx] > 70 for ny, nx in ns):
+                spr[y, x, :3] = np.median(np.array([spr[ny, nx, :3] for ny, nx in ns]), axis=0)
+    return spr
 
 def hls(c):
     h, l, s = colorsys.rgb_to_hls(c[0] / 255, c[1] / 255, c[2] / 255)
@@ -138,7 +182,7 @@ def build_sprite(name, im):
     fixed_px = [tuple(a[y, x, :3]) for y in range(h) for x in range(w) if role[y, x] == "."]
     strip = Image.new("RGB", (len(fixed_px), 1)); strip.putdata(fixed_px)
     q = strip.quantize(FIXED_COLORS, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-    pal = q.getpalette()[:FIXED_COLORS * 3]; qi = list(q.getdata())
+    pal = q.getpalette()[:FIXED_COLORS * 3]; qi = list(q.tobytes())
     used = sorted(set(qi)); remap = {v: i for i, v in enumerate(used)}
     fixed = ["#%02x%02x%02x" % tuple(pal[v * 3:v * 3 + 3]) for v in used]
     # 役わりの ある ドット：明るさを「その 役わりの 明るい ところ（70% の 位置）」との 比に して、段階に 分ける
@@ -172,7 +216,7 @@ def build_sprite(name, im):
             elif rl == ".": row += CHARS[remap[qi[fi]]]; fi += 1
             else: row += CHARS[base[rl] + tmap[(y, x)]]
         rows.append(row.rstrip())
-    return {"w": w, "h": h, "fixed": fixed, "roles": roles, "native": native, "rows": rows}, role
+    return {"w": w, "h": h, "glow": GLOW.get(name), "fixed": fixed, "roles": roles, "native": native, "rows": rows}, role
 
 def main():
     sprites = extract(); data = {}; rolemaps = {}
