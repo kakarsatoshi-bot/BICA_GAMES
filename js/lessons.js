@@ -878,6 +878,180 @@ var Lesson = (function () {
       }
     },
 
+    /* ---------- 科目B：擬似言語を 1ぎょうずつ うごかす ----------
+     * 左に プログラム、右に へんすうの はこ・配列・トレース表。
+     * 👀 みる：p.run を じゅんに じどうで うごかす（くりかえし）
+     * ✋ やってみる：「▶ つぎの ぎょう」で 1つずつ。ask の ある 行では、うごかす まえに あたいを あてる
+     * ❓ クイズ：p.state の ようすを 見せるだけ（"?" の はこを こたえる） */
+    code: function (c, p) {
+      var box = el("div", "ls-pc", null, c.stage);
+      c.layer = box;
+      var codeBox = el("div", "ls-pc-code", null, box);
+      /* いちばん ながい 行に あわせて 字の 大きさを きめる（半角は 全角の 半分くらい） */
+      var longest = Math.max.apply(null, p.code.map(function (t) {
+        var w = 0;
+        for (var k = 0; k < t.length; k++) w += t.charCodeAt(k) < 0x80 ? 0.56 : 1;
+        return w;
+      }));
+      codeBox.style.fontSize = Math.min(4.2, 57 / Math.max(longest + 1.4, 1)) + "cqw";
+      var lines = p.code.map(function (t) {
+        var ln = el("div", "ls-pc-line", null, codeBox);
+        el("span", "ls-pc-mark", "", ln);
+        el("span", "ls-pc-text", t || " ", ln);
+        return ln;
+      });
+      var side = el("div", "ls-pc-side", null, box);
+      var varsBox = el("div", "ls-pc-vars", null, side);
+      var arrBox = el("div", "ls-pc-arrs", null, side);
+      var tableBox = p.table ? el("div", "ls-pc-table", null, side) : null;
+      var ctrl = el("div", "ls-pc-ctrl", null, side);
+      var vars = {}, arrs = {}, values = {};
+
+      function setVar(name, v, quiet) {
+        var b = vars[name];
+        if (!b) {
+          b = vars[name] = el("div", "ls-pc-var", null, varsBox);
+          el("div", "ls-pc-var-name", name, b);
+          el("div", "ls-pc-var-box", null, b);
+        }
+        var inner = b.querySelector(".ls-pc-var-box");
+        var old = inner.querySelector(".ls-pc-val:not(.ls-old)");
+        if (old && !quiet && String(values[name]) !== String(v)) {
+          old.classList.add("ls-old");   /* まえの あたいは とんで きえる（うわがき） */
+          c.after(500, function () { old.remove(); });
+        } else if (old) old.remove();
+        var nv = el("span", "ls-pc-val" + (quiet ? "" : " ls-new") + (v === "?" ? " ls-q" : ""), String(v), inner);
+        values[name] = v;
+        b.classList.toggle("ls-unset", v === "―");
+        return nv;
+      }
+      function setArr(name, list) {
+        var a = arrs[name];
+        if (!a) {
+          a = arrs[name] = { el: el("div", "ls-pc-arr", null, arrBox), cells: [] };
+          el("div", "ls-pc-var-name", name, a.el);
+        }
+        var row = a.el.querySelector(".ls-pc-arr-row") || el("div", "ls-pc-arr-row", null, a.el);
+        row.innerHTML = "";
+        a.cells = list.map(function (v, i) {
+          var cell = el("div", "ls-pc-cell", null, row);
+          el("div", "ls-pc-cell-v", String(v), cell);
+          el("div", "ls-pc-cell-i", "[" + (i + 1) + "]", cell);
+          return cell;
+        });
+      }
+      function setElem(name, idx, v) {
+        var cell = arrs[name].cells[idx - 1];
+        var vEl = cell.querySelector(".ls-pc-cell-v");
+        vEl.textContent = String(v);
+        vEl.classList.remove("ls-new"); void vEl.offsetWidth; vEl.classList.add("ls-new");
+      }
+      function point(name, idx) {
+        Object.keys(arrs).forEach(function (k) { arrs[k].cells.forEach(function (cl, i) { cl.classList.toggle("on", k === name && i === idx - 1); }); });
+      }
+      function addRow() {
+        if (!tableBox) return;
+        var tr = el("div", "ls-pc-tr", null, tableBox);
+        p.table.forEach(function (k) { el("div", "ls-pc-td", values[k] == null ? "" : String(values[k]), tr); });
+        tr.classList.add("ls-new");
+        /* 古い 行は 上から けして、さいごの 4行だけ のこす */
+        var rows = tableBox.querySelectorAll(".ls-pc-tr:not(.ls-pc-th)");
+        if (rows.length > 4) rows[0].remove();
+      }
+      function resetAll() {
+        varsBox.innerHTML = ""; arrBox.innerHTML = "";
+        vars = {}; arrs = {}; values = {};
+        if (tableBox) {
+          tableBox.innerHTML = "";
+          var th = el("div", "ls-pc-tr ls-pc-th", null, tableBox);
+          p.table.forEach(function (k) { el("div", "ls-pc-td", k, th); });
+        }
+        lines.forEach(function (l) { l.classList.remove("now", "skip"); l.querySelector(".ls-pc-mark").textContent = ""; });
+        box.querySelectorAll(".ls-pc-cond, .ls-pc-note").forEach(function (x) { x.remove(); });
+      }
+      function bubble(cls, text, anchor) {
+        box.querySelectorAll("." + cls).forEach(function (x) { x.remove(); });
+        var b = el("div", cls, text, anchor);
+        if (cls === "ls-pc-cond") b.classList.add(/いいえ|❌/.test(text) ? "no" : "yes");
+        return b;
+      }
+      /* 1つの うごきを する */
+      function apply(ev) {
+        lines.forEach(function (l, i) {
+          l.classList.toggle("now", i === ev.line);
+          l.querySelector(".ls-pc-mark").textContent = i === ev.line ? "▶" : "";
+        });
+        if (ev.skip) ev.skip.forEach(function (i) { lines[i].classList.add("skip"); });
+        if (ev.arr) Object.keys(ev.arr).forEach(function (k) { setArr(k, ev.arr[k]); });
+        if (ev.point) Object.keys(ev.point).forEach(function (k) { point(k, ev.point[k]); });
+        else point(null, 0);
+        if (ev.seta) Object.keys(ev.seta).forEach(function (k) { setElem(k, ev.seta[k][0], ev.seta[k][1]); });
+        if (ev.set) Object.keys(ev.set).forEach(function (k) { setVar(k, ev.set[k]); });
+        if (ev.cond) bubble("ls-pc-cond", ev.cond, lines[ev.line]);
+        else box.querySelectorAll(".ls-pc-cond").forEach(function (x) { x.remove(); });
+        if (ev.note) bubble("ls-pc-note", "💬 " + ev.note, side);
+        else box.querySelectorAll(".ls-pc-note").forEach(function (x) { x.remove(); });
+        if (ev.row) addRow();
+      }
+
+      resetAll();
+      if (p.state) {
+        Object.keys(p.state.arr || {}).forEach(function (k) { setArr(k, p.state.arr[k]); });
+        Object.keys(p.state.vars || {}).forEach(function (k) { setVar(k, p.state.vars[k], true); });
+        return;
+      }
+      if (!c.isDo) {
+        var list = p.run.map(function (ev, i) { return [i ? 1300 : 500, function () { apply(ev); if (ev.set || ev.seta) Sound.select(); }]; });
+        c.loop(resetAll, list, 2000);
+        return;
+      }
+      /* やってみる：1ぎょうずつ */
+      var pos = 0;
+      var next = el("button", "ls-keybtn ls-pc-next", "▶ つぎの ぎょう", ctrl);
+      next.type = "button";
+      next.classList.add("ls-target");
+      var askBox = el("div", "ls-pc-ask hidden", null, ctrl);
+      c.target = function () { return askBox.classList.contains("hidden") ? next : askBox.querySelector(".ls-pc-choice:not(:disabled)"); };
+      function showAsk(ev) {
+        /* その 行を しめしてから、うごかす まえに あてる */
+        lines.forEach(function (l, i) { l.classList.toggle("now", i === ev.line); l.querySelector(".ls-pc-mark").textContent = i === ev.line ? "▶" : ""; });
+        next.classList.add("hidden");
+        askBox.classList.remove("hidden");
+        askBox.innerHTML = "";
+        el("div", "ls-pc-ask-q", "❓ " + ev.ask.q, askBox);
+        var row = el("div", "ls-pc-ask-row", null, askBox);
+        ev.ask.choices.forEach(function (ch, i) {
+          var b = el("button", "ls-pc-choice", ch, row);
+          b.type = "button";
+          b.addEventListener("click", function () {
+            if (cur.ok) return;
+            if (i === ev.ask.a) {
+              Sound.correct();
+              askBox.classList.add("hidden");
+              next.classList.remove("hidden");
+              apply(ev);
+              pos++;
+              if (pos >= p.run.length) finishRun();
+            } else {
+              b.disabled = true;
+              b.classList.add("wrong");
+              c.miss(row.children[ev.ask.a]);
+            }
+          });
+        });
+      }
+      function finishRun() { next.classList.add("hidden"); c.done(); }
+      next.addEventListener("click", function () {
+        if (cur.ok || pos >= p.run.length) return;
+        var ev = p.run[pos];
+        if (ev.ask) { showAsk(ev); return; }
+        apply(ev);
+        if (ev.set || ev.seta) Sound.select();
+        pos++;
+        if (pos >= p.run.length) finishRun();
+      });
+    },
+
     /* マウスを うごかす ➡ やじるしが うごく */
     mouseMove: function (c) {
       c.monitor();
