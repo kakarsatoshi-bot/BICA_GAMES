@@ -4,7 +4,7 @@
  * そうびの効果は しょくぎょうの特ちょうと同じ種類（perks。js/avatar.js の先頭を参照）で、ボスに必要な正解の数は変えない。
  * もぎけんてい（本番と同じ条件）では効かない。ぶきの atk は、ダメージの数字と、EXP の小さな上のせ（最大 1割）に使う。
  *   slot   : "weapon" | "armor" | "accessory"
- *   shape  : アイコンの形（ITEM_SHAPES）。ぶきは アバターの手にも持たせる（ITEM_HELD）
+ *   shape  : アイコンの形（js/pixelicons.js の ITEMS）。ぶきは アバターの手にも持たせる（ITEM_HELD）
  *   rarity : "normal" | "rare" | "super"
  *   course : "ipa_fe" | "mos" | "all"（その対策項目で手に入る）
  *   from   : 手に入れ方 { quest: "クエストid" } 初クリア ／ { level: N } レベル ／ { chest: true } たからばこ ／ { final: true } まおうの城
@@ -149,26 +149,6 @@ var ITEMS = [
       why: "1行ずつ たどれば、どこで まちがえたか わかる（まちがえても ひっさつゲージが たまる）。" } }
 ];
 
-/* アイコンの形（10×10）。1=本体 2=かげ 3=アクセント W=白 B=りんかく */
-var ITEM_SHAPES = {
-  knife:     ["..........", "........B.", ".......B1B", "......B1B.", ".....B1B..", "....B1B...", "...B3B....", "..B3B.....", ".B3B......", "..B......."],
-  sword:     [".......BB.", "......B11B", ".....B11B.", "....B11B..", "...B11B...", ".B.B1B....", "..B2B.....", ".B3BB.....", "B3B.......", ".B........"],
-  spear:     ["......BBB.", ".....B111B", "......B11B", ".....B3B1B", "....B3B.B.", "...B3B....", "..B3B.....", ".B3B......", "B3B.......", ".B........"],
-  bow:       ["...BBB....", "..B11WB...", ".B1B..W...", ".B1B...W..", "B1B....W..", "B1B....W..", ".B1B...W..", ".B1B..W...", "..B11WB...", "...BBB...."],
-  whip:      ["......BB..", ".....B11B.", "....B1BB1B", "...B1B..B1", "...B1B...B", "....B1B...", ".....B1B..", "....B3B...", "...B3B....", "....B....."],
-  staff:     ["...BBB....", "..B333B...", "..B3W3B...", "..B333B...", "...B1B....", "...B1B....", "...B1B....", "...B1B....", "...B1B....", "...BBB...."],
-  boomerang: ["..........", ".BBBBB....", "B11111B...", "B1BBB11B..", ".B...B11B.", ".....B11B.", "......B11B", "......B11B", ".......BB.", ".........."],
-  axe:       ["....BBB...", "...B111B..", "..B1111B..", "..B111BB..", "...BBB1B..", ".....B2B..", ".....B2B..", ".....B2B..", ".....B2B..", ".....BB..."],
-  shield:    ["..BBBBBB..", ".B111111B.", "B11133111B", "B11133111B", "B13333331B", "B11133111B", ".B113311B.", ".B111111B.", "..B1111B..", "...BBBB..."],
-  armor:     ["..BB..BB..", ".B11BB11B.", "B11111111B", "B1B1331B1B", "BB113311BB", ".B111111B.", ".B111111B.", ".B122221B.", ".B111111B.", "..BBBBBB.."],
-  cape:      ["...BBBB...", "..B3333B..", ".B111111B.", ".B111111B.", "B11111111B", "B11111111B", "B11111111B", "B11111111B", "B12121212B", ".BBBBBBBB."],
-  ring:      ["....BB....", "...B33B...", "...B33B...", "..BBBBBB..", ".B111111B.", "B11BBBB11B", "B1B....B1B", "B11BBBB11B", ".B111111B.", "..BBBBBB.."],
-  feather:   [".......BB.", "......B3B.", ".....B3W3B", "....B3W3B.", "...B3W3B..", "..B3W3B...", ".B3W3B....", ".B3WB.....", "B1BB......", "BB........"],
-  book:      [".BBBBBBBB.", "B11111111B", "B1WWWWWW1B", "B1W3333W1B", "B1WWWWWW1B", "B1W3333W1B", "B1WWWWWW1B", "B11111111B", "B22222222B", ".BBBBBBBB."],
-  glasses:   ["..........", "..........", "BBBBBBBBBB", "B33BBB33BB", "B33B1B33B.", "BBBB.BBBB.", "..........", "..........", "..........", ".........."],
-  amulet:    ["..B....B..", "...B..B...", "....BB....", "...B33B...", "..B3113B..", ".B311113B.", ".B311113B.", "..B3113B..", "...B33B...", "....BB...."],
-  boots:     ["..........", "..BBBB....", "..B11B....", "..B11B....", "..B11B....", "..B11BBB..", ".B1111WB..", "B11111WBB.", "B2222222B.", "BBBBBBBBB."]
-};
 /* アバターの手に持たせる ぶき（アバターの 12〜15列・6〜16行に重ねる。1=本体 2=かげ 3=柄） */
 var ITEM_HELD = {
   knife:     { 6: "....", 7: "....", 8: "....", 9: "....", 10: "....", 11: ".1..", 12: ".1..", 13: ".1..", 14: "22..", 15: ".3..", 16: "...." },
@@ -189,23 +169,8 @@ function itemDef(key) {
 }
 /* そうびの アイコンを canvas に描く（もっていないものは 影だけ） */
 function drawItemIcon(canvas, item, scale, silhouette) {
-  /* 高解像度の ドット絵（js/pixelicons.js、24×24）。大きさは まえと 同じ scale×10 ピクセル */
-  if (typeof PixelIcon !== "undefined" && PixelIcon.item(canvas, item.shape, item.colors, 10 * scale, silhouette)) return;
-  var rows = ITEM_SHAPES[item.shape];
-  canvas.width = 10 * scale;
-  canvas.height = 10 * scale;
-  var ctx = canvas.getContext("2d");
-  ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  var col = { 1: item.colors[0], 2: item.colors[1], 3: item.colors[2], W: SPRITE_WHITE, B: SPRITE_BLACK };
-  for (var y = 0; y < 10; y++) {
-    for (var x = 0; x < 10; x++) {
-      var ch = rows[y][x];
-      if (ch === ".") continue;
-      ctx.fillStyle = silhouette ? "#2a2a4a" : col[ch];
-      ctx.fillRect(x * scale, y * scale, scale, scale);
-    }
-  }
+  /* 絵は js/pixelicons.js の ITEMS（24×24）。大きさは scale×10 ピクセル */
+  PixelIcon.item(canvas, item.shape, item.colors, 10 * scale, silhouette);
 }
 
 /* ---------- セット（同じシリーズの そうびを ぜんぶ そうびすると、アバターが光り、セットの効果がつく） ----------

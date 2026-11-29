@@ -6,6 +6,7 @@
  * 音のモード（右下のボタンで切りかえ）:
  *   "all" … 効果音＋BGM ／ "se" … 効果音だけ ／ "off" … 無音
  *
+ * 効果音（v3.12〜）：BGM と 同じ 音色（パルス波・ベル・重ねた 音）と こだまで 鳴らす。
  * BGM（v3.11〜）：menu（時間帯で 編曲が 変わる）/ battle / boss / maze / gacha / gachaRoll。くわしくは 下の「BGM」の 節。
  * ========================================================= */
 
@@ -49,64 +50,60 @@ var Sound = (function () {
     return ctx;
   }
 
-  /* 1音を鳴らす（t=開始時刻） */
-  function tone(dest, freq, t, dur, type, vol, slideTo) {
-    var osc = ctx.createOscillator();
-    var g = ctx.createGain();
-    g.gain.value = 0;   // 予約した時刻が来るまで無音にしておく（出はじめの雑音を防ぐ）
-    osc.type = type || "square";
-    osc.frequency.setValueAtTime(freq, t);
-    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    osc.connect(g).connect(dest);
-    osc.start(t);
-    osc.stop(t + dur + 0.02);
-  }
-
-  /* ノイズ（爆発・ドラム）。hp=ハイパスの周波数 */
-  function noise(dest, t, dur, vol, hp) {
-    var src = ctx.createBufferSource();
-    src.buffer = noiseBuf;
-    var g = ctx.createGain();
-    g.gain.value = 0;   // 同上。これが無いと、1サンプルだけ最大音量で鳴って「プチッ」と聞こえる
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    if (hp) {
-      var f = ctx.createBiquadFilter();
-      f.type = "highpass"; f.frequency.value = hp;
-      src.connect(f).connect(g).connect(dest);
-    } else {
-      src.connect(g).connect(dest);
-    }
-    src.start(t, Math.random() * 0.5, dur + 0.02);
-  }
-
-  /* notes: [[周波数Hz, 長さms], ...]  周波数0は休符 */
-  /* タブが隠れている間の効果音は鳴らさない（音の時計が止まっているので、
+  /* ---------- 効果音（v3.12〜：BGM と 同じ 音色・こだまで 鳴らす） ----------
+   * タブが隠れている間の効果音は鳴らさない（音の時計が止まっているので、
    * ためこまれて、もどった瞬間にまとめて鳴ってしまう） */
-  function playSeq(notes, type, vol, delayMs) {
-    if (muted || document.hidden) return;
+  var seBus = null, seRender = null;   // seRender：確認用の 書き出し中だけ 入る
+  function tuneSeBus(bus) {
+    bus.lp.frequency.value = 9000; bus.send.gain.value = 0.16; bus.delay.delayTime.value = 0.13; bus.fb.gain.value = 0.25;
+    return bus;
+  }
+  function seReady() {
+    if (seRender) return seRender;
+    if (muted || document.hidden) return null;
     var c = ensureCtx();
-    if (!c) return;
-    var t = c.currentTime + (delayMs || 0) / 1000;
+    if (!c) return null;
+    if (!seBus) seBus = tuneSeBus(makeBus(c, seGain));
+    A = c; noiseA = noiseBuf;
+    return { t0: c.currentTime + 0.005, bus: seBus };
+  }
+  /* むかしの 波形の 名前 → 新しい 音色（"lead2"・"pulse12"・"bell" などを そのまま 書いても よい） */
+  var SE_VOICE = { square: "pulse25", triangle: "tri", sawtooth: "saw", sine: "bell" };
+  /* notes: [[周波数Hz, 長さms], ...]  周波数0は休符 */
+  function playSeq(notes, type, vol, delayMs) {
+    var s = seReady();
+    if (!s) return;
+    var kind = SE_VOICE[type || "square"] || type;
+    /* 音色ごとに 聞こえる 大きさが ちがうので、むかしの 効果音と 同じくらいに なる ように そろえる */
+    var t = s.t0 + (delayMs || 0) / 1000, v = (vol || 0.08) * (kind === "bell" ? 0.8 : kind === "tri" || kind === "saw" || kind === "lead2" ? 0.52 : 1.1);
+    var dest = kind === "tri" || kind === "saw" ? s.bus.dry : s.bus.lead;   // 低い 音には こだまを かけない
     notes.forEach(function (n) {
-      var freq = n[0], dur = n[1] / 1000;
-      if (freq > 0) tone(seGain, freq, t, dur, type, vol || 0.08);
+      var dur = n[1] / 1000;
+      if (n[0] > 0) voice(kind, dest, n[0], t, dur, v, 0.32);
       t += dur;
     });
   }
+  /* 和音を ベルで 鳴らす（しめくくりの ひびき） */
+  function playChord(freqs, durMs, vol, delayMs) {
+    var s = seReady();
+    if (!s) return;
+    freqs.forEach(function (f) { voice("bell", s.bus.lead, f, s.t0 + (delayMs || 0) / 1000, durMs / 1000, vol, durMs / 1000); });
+  }
   function playNoise(dur, vol, hp, delayMs) {
-    if (muted || document.hidden) return;
-    var c = ensureCtx();
-    if (!c) return;
-    noise(seGain, c.currentTime + (delayMs || 0) / 1000, dur / 1000, vol, hp);
+    var s = seReady();
+    if (!s) return;
+    drumNoise(s.bus.dry, s.t0 + (delayMs || 0) / 1000, dur / 1000, vol, hp || 20);
   }
   function sweep(f0, f1, ms, type, vol, delayMs) {
-    if (muted || document.hidden) return;
-    var c = ensureCtx();
-    if (!c) return;
-    tone(seGain, f0, c.currentTime + (delayMs || 0) / 1000, ms / 1000, type, vol, f1);
+    var s = seReady();
+    if (!s) return;
+    var t = s.t0 + (delayMs || 0) / 1000, dur = ms / 1000, os = A.createOscillator(), g = A.createGain(), f = A.createBiquadFilter();
+    os.type = type || "square";
+    os.frequency.setValueAtTime(f0, t); os.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    f.type = "lowpass"; f.frequency.value = 4200;
+    g.gain.value = 0; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol * 0.85, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    os.connect(f); f.connect(g); g.connect(s.bus.dry);
+    os.start(t); os.stop(t + dur + 0.03);
   }
 
   /* =======================================================
@@ -400,9 +397,9 @@ var Sound = (function () {
     os.start(t); os.stop(t + dur + 0.03);
   }
   /* 音色ごとの 1音 */
-  function voice(kind, dest, freq, t, dur, vol) {
+  function voice(kind, dest, freq, t, dur, vol, ring) {
     if (kind === "bell") {
-      var d = Math.max(0.9, dur * 1.3);
+      var d = Math.max(ring || 0.9, dur * 1.3);   // ring：余韻の 長さ（効果音は 短め）
       osc(dest, freq, t, d, vol, { decay: d });
       osc(dest, freq * 2, t, d, vol * 0.3, { decay: d * 0.6 });
       osc(dest, freq * 3, t, d, vol * 0.1, { decay: d * 0.3 });
@@ -564,59 +561,76 @@ var Sound = (function () {
 
   function mode() { return muted ? "off" : (bgmOn ? "all" : "se"); }
 
-  return {
+  var api = {
     /* いま 流れている 曲の 名前（"menu/night" など。止まっていれば null）と、確認用の 書き出し */
     bgmName: function () { return bgm.name; }, bgmWant: function () { return bgm.want; },
     renderBgm: renderBgm, themes: THEMES,
-    select:  function () { playSeq([[880, 60]]); },
+    select:  function () { playSeq([[880, 60]], "pulse25", 0.06); },
     /* やさしい「ブブッ」（はじめての ぼうけんで、まちがえても こわくないように） */
     soft:    function () { playSeq([[330, 90], [262, 150]], "triangle", 0.06); },
-    correct: function () { playSeq([[523, 90], [659, 90], [784, 90], [1047, 160]]); },
-    wrong:   function () { playSeq([[220, 140], [180, 220]], "sawtooth", 0.06); playNoise(180, 0.08, 300); },
+    correct: function () { playSeq([[523, 90], [659, 90], [784, 90], [1047, 160]], "bell", 0.08); playSeq([[523, 90], [659, 90], [784, 90], [1047, 160]], "pulse12", 0.03); },
+    wrong:   function () { playSeq([[233, 140], [185, 240]], "lead2", 0.085); playNoise(160, 0.05, 250); },
     attack:  function () { playSeq([[980, 40], [1400, 40], [700, 60]], "triangle", 0.1); playNoise(70, 0.06, 2500); },
     zap:     function () { playSeq([[1800, 40], [1200, 40], [2000, 40], [700, 100]], "sawtooth", 0.05); playNoise(120, 0.05, 4000); },
     fireball:function () { playSeq([[160, 80], [220, 80], [300, 100], [130, 180]], "sawtooth", 0.09); playNoise(320, 0.09, 200); },
-    ice:     function () { playSeq([[2093, 50], [1760, 50], [2637, 60], [3136, 140]], "triangle", 0.07); playNoise(160, 0.05, 5000, 120); },
+    ice:     function () { playSeq([[2093, 50], [1760, 50], [2637, 60], [3136, 140]], "bell", 0.07); playNoise(160, 0.05, 5000, 120); },
     meteor:  function () { sweep(900, 90, 420, "sawtooth", 0.08); playNoise(260, 0.1, 150, 130); playNoise(260, 0.1, 150, 300); },
-    levelup: function () { duck(1600); playSeq([[523, 110], [659, 110], [784, 110], [1047, 110], [784, 90], [1047, 320]]); },
-    clear:   function () { duck(1400); playSeq([[659, 120], [659, 120], [659, 120], [523, 120], [659, 120], [784, 350]]); },
+    levelup: function () {
+      duck(1600);
+      var m = [[523, 110], [659, 110], [784, 110], [1047, 110], [784, 90], [1047, 320]];
+      playSeq(m, "bell", 0.08); playSeq(m, "pulse25", 0.035);
+      playChord([523, 659, 784], 700, 0.045, 530);
+    },
+    clear:   function () {
+      duck(1400);
+      var m = [[659, 120], [659, 120], [659, 120], [523, 120], [659, 120], [784, 350]];
+      playSeq(m, "pulse25", 0.07); playSeq(m, "bell", 0.05);
+      playChord([392, 523, 659], 700, 0.045, 600);
+    },
     boss:    function () { playSeq([[110, 200], [104, 200], [98, 350]], "sawtooth", 0.09); },
-    fail:    function () { playSeq([[392, 200], [370, 200], [349, 200], [330, 450]], "triangle", 0.08); },
+    fail:    function () { playSeq([[392, 200], [370, 200], [349, 200], [330, 450]], "lead2", 0.085); },
     heal:    function () { playSeq([[784, 80], [988, 80], [1175, 200]], "sine", 0.09); },
-    chest:   function () { playSeq([[440, 70], [660, 70], [880, 70], [1175, 90], [1568, 220]], "square", 0.09); },
+    chest:   function () { playSeq([[440, 70], [660, 70], [880, 70], [1175, 90], [1568, 220]], "bell", 0.085); playSeq([[440, 70], [660, 70], [880, 70], [1175, 90], [1568, 220]], "pulse12", 0.03); },
 
     /* ---- ここから新しい効果音 ---- */
     /* かいしんの いちげき */
-    crit:    function () { playSeq([[1568, 50], [2093, 50], [2637, 60], [3136, 200]], "square", 0.08); playNoise(140, 0.1, 1800); },
+    crit:    function () { playSeq([[1568, 50], [2093, 50], [2637, 60], [3136, 200]], "bell", 0.075); playSeq([[1568, 50], [2093, 50], [2637, 60], [3136, 200]], "pulse12", 0.03); playNoise(140, 0.08, 1800); },
     /* コンボ：つながるほど音が高くなる */
     combo:   function (n) {
       var f = 440 * Math.pow(2, Math.min(n, 14) / 12);
       playSeq([[f, 50], [f * 1.5, 90]], "square", 0.06, 300);
     },
     comboBreak: function () { sweep(600, 120, 260, "triangle", 0.07); },
-    quick:   function () { playSeq([[1760, 40], [2349, 80]], "triangle", 0.07, 80); },
-    gaugeMax:function () { playSeq([[523, 60], [784, 60], [1047, 60], [1568, 60], [2093, 200]], "square", 0.07); },
+    quick:   function () { playSeq([[1760, 40], [2349, 80]], "bell", 0.065, 80); },
+    gaugeMax:function () { playSeq([[523, 60], [784, 60], [1047, 60], [1568, 60], [2093, 200]], "bell", 0.07); playSeq([[523, 60], [784, 60], [1047, 60], [1568, 60], [2093, 200]], "pulse25", 0.03); },
     special: function () {
       duck(1800);
       sweep(200, 1600, 480, "sawtooth", 0.07);
       playNoise(500, 0.14, 120, 860);
-      playSeq([[1047, 70], [1319, 70], [1568, 70], [2093, 260]], "square", 0.09, 880);
+      playSeq([[1047, 70], [1319, 70], [1568, 70], [2093, 260]], "pulse12", 0.08, 880);
+      playChord([1047, 1319, 1568], 600, 0.05, 1090);
     },
     boom:    function () { playNoise(300, 0.13, 100); sweep(160, 40, 280, "sine", 0.14); },
     warning: function () { playSeq([[740, 180], [520, 180], [740, 180], [520, 180], [740, 180], [520, 260]], "sawtooth", 0.05); },
-    star:    function (i) { playSeq([[784 * Math.pow(1.19, i || 0), 60], [1568 * Math.pow(1.19, i || 0), 160]], "square", 0.08); },
+    star:    function (i) { playSeq([[784 * Math.pow(1.19, i || 0), 60], [1568 * Math.pow(1.19, i || 0), 160]], "bell", 0.085); },
     tick:    function () { playSeq([[1568, 22]], "square", 0.03); },
     fanfare: function () {
       duck(2400);
       playSeq([[523, 100], [523, 100], [523, 100], [659, 220], [587, 110], [659, 110], [784, 110], [1047, 480]], "square", 0.09);
       playSeq([[262, 320], [330, 220], [294, 110], [330, 110], [392, 110], [523, 480]], "triangle", 0.09);
+      playChord([523, 659, 784, 1047], 900, 0.04, 850);
     },
-    banner:  function () { playSeq([[988, 70], [1319, 70], [1976, 180]], "triangle", 0.07); },
+    banner:  function () { playSeq([[988, 70], [1319, 70], [1976, 180]], "bell", 0.07); },
     heart:   function () { sweep(880, 220, 200, "square", 0.05); },
     shiny:   function () { playSeq([[2093, 60], [2637, 60], [3136, 60], [4186, 200]], "sine", 0.07); },
     encounter: function () { sweep(300, 1400, 180, "sawtooth", 0.05); sweep(300, 1400, 180, "sawtooth", 0.05, 200); },
     rattle:  function () { playNoise(60, 0.07, 2500); playNoise(60, 0.07, 2500, 130); playNoise(60, 0.07, 2500, 260); },
-    newRecord: function () { duck(1600); playSeq([[784, 90], [988, 90], [1175, 90], [1568, 90], [1976, 90], [2349, 360]], "square", 0.08); },
+    newRecord: function () {
+      duck(1600);
+      var m = [[784, 90], [988, 90], [1175, 90], [1568, 90], [1976, 90], [2349, 360]];
+      playSeq(m, "bell", 0.075); playSeq(m, "pulse12", 0.03);
+      playChord([784, 988, 1175], 700, 0.04, 450);
+    },
 
     playBgm: playBgm,
     setTempo: setTempo,
@@ -642,7 +656,19 @@ var Sound = (function () {
       return muted;
     },
     isMuted: function () { return muted; },
-    /* テスト用：曲データが1小節16ステップで書けているかを数える */
-    _themes: THEMES
+    /* 確認用：効果音を 1つ 音声データに 書き出す（ゲームの 中では 使わない）。返り値は Promise（{ data, sampleRate }） */
+    renderSe: function (name, arg, seconds) {
+      var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OAC || typeof api[name] !== "function") return Promise.reject(new Error("render unavailable"));
+      var rate = 22050, off = new OAC(1, Math.ceil(rate * (seconds || 2.6)), rate);
+      var nb = off.createBuffer(1, rate, rate), nd = nb.getChannelData(0);
+      for (var i = 0; i < rate; i++) nd[i] = Math.random() * 2 - 1;
+      var prevA = A, prevN = noiseA;
+      A = off; noiseA = nb;
+      seRender = { t0: 0.02, bus: tuneSeBus(makeBus(off, off.destination)) };
+      try { api[name](arg); } finally { seRender = null; A = prevA; noiseA = prevN; }
+      return off.startRendering().then(function (buf) { return { data: buf.getChannelData(0), sampleRate: rate }; });
+    }
   };
+  return api;
 })();

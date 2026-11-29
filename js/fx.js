@@ -1,7 +1,7 @@
 /* =========================================================
  * MOS QUEST バトルエフェクトエンジン
  * 剣・まほう・爆発・ダメージ表示など、戦闘を盛り上げる演出をまとめる。
- * ドット絵のスプライト（sprites.js）と、粒・光の演出（juice.js）を組み合わせる。
+ * こうげきの 絵は 背景エンジン（backgrounds.js）が ドットで 描き、ここでは 粒・光の演出（juice.js）と 文字を 足す。
  * ========================================================= */
 
 var Fx = (function () {
@@ -41,13 +41,6 @@ var Fx = (function () {
     setTimeout(function () { el.remove(); }, ttl);
   }
 
-  function sprite(shape, palette, scale, cls, ttl, x, y) {
-    var cv = document.createElement("canvas");
-    drawSprite(cv, shape, palette, scale);
-    cv.className = "fx-sprite " + cls;
-    put(cv, x, y, ttl);
-  }
-
   /* 画面全体を一瞬光らせる（ステージの中だけ） */
   function flash(color, ttl) {
     if (Juice.isLow()) return;
@@ -79,7 +72,8 @@ var Fx = (function () {
     var crit = !!o.crit;
 
     /* 技の 絵（斬撃・いなずま・ほのお…）は、モンスター・背景と 同じ ドットで 背景エンジンが 描く。
-     * ここでは 飛びちる 粒・ゆれ・ひかり だけを 足す。動かせない ときは 下の むかしの 演出に する。 */
+     * ここでは 飛びちる 粒・ゆれ・ひかり だけを 足す。
+     * 敵を かくしている とき（画面問題）は 絵を 出せないので、下の 粒と 光の 線だけの 演出に する。 */
     if (typeof StageBg !== "undefined" && StageBg.playerAttack && StageBg.playerAttack(kind, { crit: crit, color: o.color })) {
       var up = kind === "fire";
       later(kind === "meteor" ? 200 : kind === "ice" ? 160 : 60, function () {
@@ -99,12 +93,9 @@ var Fx = (function () {
     }
 
     if (kind === "bolt") {
-      sprite("fxBolt", "gold", 5, "fx-bolt", 460, p.x, p.y - 8);
       Juice.bolt(g.x, g.y, { top: Juice.stageRect().top, width: crit ? 12 : 8 });
       Juice.burst(g.x, g.y, { n: 16, colors: cols, speed: 320, g: 300, size: 6 });
     } else if (kind === "fire") {
-      sprite("fxFire", "red", 5, "fx-fire", 540, p.x - 8, p.y + 4);
-      sprite("fxFire", "orange", 4, "fx-fire", 540, p.x + 24, p.y + 12);
       Juice.burst(g.x, g.y + 20, { n: 26, colors: cols, speed: 300, angle: -Math.PI / 2, spread: 1.6, g: -160, size: 8, life: 0.7 });
       Juice.ring(g.x, g.y, { color: "#ff9d3b", r1: 80 });
     } else if (kind === "ice") {
@@ -132,7 +123,6 @@ var Fx = (function () {
         })(m);
       }
     } else {
-      sprite("fxSlash", "gold", 4, "fx-slash", 420, p.x, p.y);
       var c0 = o.color || "#ffd23b";
       Juice.line(g.x + 70, g.y - 70, g.x - 70, g.y + 70, { color: c0, width: crit ? 18 : 12 });
       if (crit) Juice.line(g.x - 70, g.y - 70, g.x + 70, g.y + 70, { color: "#ffffff", width: 14, delay: 0.08 });
@@ -140,7 +130,6 @@ var Fx = (function () {
     }
 
     later(150, function () {
-      sprite("fxBurst", "gold", crit ? 6 : 4, "fx-burst", 420, p.x, p.y);
       if (crit) {
         Juice.ring(g.x, g.y, { color: "#ffffff", r1: 150, width: 12 });
         Juice.burst(g.x, g.y, { n: 28, colors: ["#ffffff", "#ffd23b", "#ff5d7a"], speed: 520, size: 8, shape: "star" });
@@ -201,7 +190,7 @@ var Fx = (function () {
   /* 敵の反撃（まちがえたとき）：モンスターごとの 技＋赤いフラッシュ */
   function claw() {
     /* モンスターごとの 技（ため → こうげき → 命中）は 背景エンジンが 描く。命中の 瞬間に 合わせて 画面を ゆらす。
-     * 動かせない とき（「ひかえめ」設定・敵を かくしている 画面問題）は、むかしの ツメの 演出に する。 */
+     * 「ひかえめ」設定では 命中の 1コマだけが すぐ 出るので、待たない。敵を かくしている とき（画面問題）は ひかりと 粒だけ。 */
     var hd = typeof StageBg !== "undefined" && StageBg.attack && StageBg.attack();
     function hit() {
       flash("rgba(255,80,100,.28)", 320);
@@ -210,9 +199,7 @@ var Fx = (function () {
       Juice.shake(0.55);
       Juice.buzz([60, 40, 60]);
     }
-    if (hd) { later(300, hit); return; }
-    var c = stageCenter();
-    sprite("fxClaw", "red", 7, "fx-claw", 470, c.x, c.y);
+    if (hd && !Juice.isLow()) { later(300, hit); return; }
     hit();
   }
 
@@ -236,23 +223,6 @@ var Fx = (function () {
           if (typeof Sound !== "undefined" && Sound.boom) Sound.boom();
         });
       });
-    }
-  }
-
-  /* 敵をたおしたときの飛び散るドット（むかしの演出。ほかの場面でも使えるよう残す） */
-  function particles(paletteKey, n) {
-    var p = enemyPos();
-    var pal = PIXEL_PALETTES[paletteKey] || PIXEL_PALETTES.gold;
-    var colors = [pal[1], pal[2], pal[3], "#f8f8f8"];
-    for (var i = 0; i < (n || 12); i++) {
-      var d = document.createElement("div");
-      d.className = "fx-particle";
-      d.style.background = colors[i % colors.length];
-      var ang = Math.random() * Math.PI * 2;
-      var dist = 34 + Math.random() * 56;
-      d.style.setProperty("--dx", Math.cos(ang) * dist + "px");
-      d.style.setProperty("--dy", (Math.sin(ang) * dist - 18) + "px");
-      put(d, p.x, p.y, 650);
     }
   }
 
@@ -281,47 +251,9 @@ var Fx = (function () {
     Juice.overlay("#3a0010", 0.35, 1300, 0.6);
   }
 
-  /* ステージにただよう粒（ほたる・火の粉・雪など）。テーマごとに雰囲気を変える */
-  var ambientTimer = null;
-  var AMBIENT = {
-    forest:  { colors: ["#c8ff7a", "#fff7a0"], vy: -14, vx: 10, size: 4, every: 420 },
-    grass:   { colors: ["#c8ff7a", "#ffffff"], vy: -12, vx: 14, size: 4, every: 520 },
-    cave:    { colors: ["#6ee7ff", "#9fd2ff"], vy: -8, vx: 4, size: 4, every: 520 },
-    lake:    { colors: ["#9fd2ff", "#ffffff"], vy: -10, vx: 8, size: 4, every: 480 },
-    castle:  { colors: ["#ffd23b", "#ffb03b"], vy: -22, vx: 6, size: 4, every: 460 },
-    fort:    { colors: ["#ffb03b", "#ff7a3b"], vy: -26, vx: 6, size: 4, every: 420 },
-    wild:    { colors: ["#e0c08a", "#ffffff"], vy: 6, vx: 60, size: 3, every: 260 },
-    valley:  { colors: ["#ffffff", "#d7dbe3"], vy: 24, vx: 18, size: 4, every: 300 },
-    tower:   { colors: ["#c79bff", "#6ee7ff"], vy: -18, vx: 0, size: 4, every: 380 },
-    temple:  { colors: ["#fff7a0", "#ffffff"], vy: -10, vx: 0, size: 4, every: 520 },
-    library: { colors: ["#e0c08a", "#fff7a0"], vy: 8, vx: 6, size: 3, every: 520 },
-    vault:   { colors: ["#ffd23b", "#fff0a0"], vy: -14, vx: 0, size: 4, every: 380 },
-    shrine:  { colors: ["#6ef08c", "#ffffff"], vy: -20, vx: 0, size: 5, every: 340 },
-    final:   { colors: ["#ff5d3b", "#ffb03b", "#ffd23b"], vy: -60, vx: 14, size: 5, every: 150 }
-  };
-  function ambient(theme) {
-    clearInterval(ambientTimer);
-    ambientTimer = null;
-    var a = AMBIENT[theme];
-    if (!a || Juice.isLow()) return;
-    ambientTimer = setInterval(function () {
-      var stage = document.getElementById("battle-stage");
-      if (!stage || !document.getElementById("screen-battle").classList.contains("active") || document.hidden) return;
-      var r = stage.getBoundingClientRect();
-      var down = a.vy > 0;
-      Juice.burst(r.left + Math.random() * r.width, down ? r.top + 6 : r.bottom - 8, {
-        n: 1, colors: a.colors, speed: Math.abs(a.vy) + 10, speedVar: 0.5,
-        angle: Math.atan2(a.vy, a.vx * (Math.random() - 0.3)), spread: 0.6,
-        g: 0, size: a.size, life: 3.2, shrink: false,
-        clip: { left: r.left + 4, right: r.right - 4, top: r.top + 4, bottom: r.bottom - 4 }
-      });
-    }, a.every);
-  }
-  function stopAmbient() { clearInterval(ambientTimer); ambientTimer = null; }
-
   return {
     attack: attack, special: special, claw: claw, defeat: defeat,
-    particles: particles, floatText: floatText, flash: flash,
-    warning: warning, ambient: ambient, stopAmbient: stopAmbient, cancel: cancel
+    floatText: floatText, flash: flash,
+    warning: warning, cancel: cancel
   };
 })();

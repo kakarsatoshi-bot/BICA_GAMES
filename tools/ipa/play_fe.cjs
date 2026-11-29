@@ -271,7 +271,8 @@ async function main() {
     await closeOverlays(page);
     await page.click("#menu-" + subjectKey);   /* メニューの科目ボタンから入る */
     await page.waitForSelector("#screen-quests.active");
-    await page.locator("#quest-list .quest-card").nth(i).click();
+    /* 一覧の 先頭に 出る「🔰 はじめて？」の 案内カード（.lesson-bridge）は クエストでは ないので 数えない */
+    await page.locator("#quest-list .quest-card:not(.lesson-bridge)").nth(i).click();
   }
   /* 科目・クエストごとに、全問が出るまで戦う */
   async function playAll(tag, pickWrong) {
