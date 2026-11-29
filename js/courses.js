@@ -34,9 +34,9 @@ var COURSES = [
     desc: "🖱️ マウス ・ ⌨️ キーボード ・ ▦ エクセル ・ 💡 IT（IPA）の きほん を、見て さわって おぼえる",
     beginner: true,
     subjects: [],
-    lessons: [LESSON_DATA_PC, LESSON_DATA_XL0, LESSON_DATA_FE0],
+    lessons: [LESSON_DATA_PC, LESSON_DATA_XL0, LESSON_DATA_FE0, LESSON_DATA_FEB0],
     exams: [],
-    menu: ["lesson:pc", "lesson:xl0", "lesson:fe0", "avatar", "ranking", "status"],
+    menu: ["lesson:pc", "lesson:xl0", "lesson:fe0", "lesson:feb0", "avatar", "ranking", "status"],
     finalText: "",
     vocabLink: false,
     countdown: false
