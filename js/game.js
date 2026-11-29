@@ -43,6 +43,8 @@ COURSES.forEach(function (course) {
 /* 表示する対策項目。GAME_CONFIG.COURSES（例 ["mos", "ipa_fe"]）があれば、それでしぼる */
 /* 問題が1問も入っていない項目（問題ファイル未収録の IPA など）は出さない */
 function courseHasQuestions(c) {
+  /* はじめての ぼうけん（入門）は、問題の かわりに しょう（js/lessons_data.js）が あれば 出す */
+  if (typeof Lesson !== "undefined" && Lesson.hasContent(c)) return true;
   return c.subjects.some(function (sub) { return sub.quests.some(function (q) { return q.questions.length > 0; }); });
 }
 function availableCourses() {
@@ -252,6 +254,9 @@ function ensureSaveShape(s) {
   s.cards = s.cards || {};                 // 用語カードの key -> もっている数
   s.colors = s.colors || {};               // ガチャで手に入れた 髪の色の key -> 1
   s.stampDate = s.stampDate || null;       // さいごに スタンプを おした日（1日1回）
+  /* v3.5 で足したもの（はじめての ぼうけん。js/lessons.js） */
+  s.lessons = s.lessons || {};             // しょうの id -> { done, at, clears }
+  s.lessonVoice = s.lessonVoice || false;  // 🔊 よみあげ（入門の ひとことを 音声で よむ）
   return s;
 }
 function newSave(name, klass) {
@@ -342,6 +347,7 @@ function show(id) {
   });
   $("#" + id).classList.add("active");
   document.body.classList.toggle("in-battle", id === "screen-battle");
+  document.body.classList.toggle("in-lesson", id === "screen-lesson");   /* はじめての ぼうけん：PC では 絵を 大きく */
   /* バトルの外では、待たせていたお知らせを出す */
   if (id !== "screen-battle") Juice.holdBanners(false);
   /* 画面を切りかえたら、開いていた解説カード（スタンプカード など）は とじる */
@@ -2743,7 +2749,9 @@ function renderCourseMenu() {
   var grid = $("#menu-grid"), subGrid = $("#menu-sub");
   var shown = {};
   def.menu.forEach(function (item) {
-    var btn = item.indexOf("subject:") === 0 ? subjectMenuButton(item.slice(8)) : $("#menu-" + item);
+    var btn = item.indexOf("subject:") === 0 ? subjectMenuButton(item.slice(8))
+            : item.indexOf("lesson:") === 0 ? Lesson.menuButton(item.slice(7))
+            : $("#menu-" + item);
     if (!btn) return;
     btn.classList.remove("hidden");
     (MENU_SUB[item] ? subGrid : grid).appendChild(btn);   /* 定義の順に並べなおす */
@@ -2755,6 +2763,9 @@ function renderCourseMenu() {
   $("#menu-course-icon").textContent = def.icon;
   $("#menu-course-name").textContent = def.label + "（" + def.sub + "）";
   $("#menu-course-change").classList.toggle("hidden", availableCourses().length < 2);
+  /* はじめての ぼうけんには ふっかつのほこらが ないので、その ひとことは 出さない */
+  var hint = $(".menu-hint");
+  if (hint) hint.classList.toggle("hidden", !!def.beginner);
 }
 
 /* =========================================================
@@ -3500,6 +3511,14 @@ function openCourseSelect() {
     ds.className = "quest-desc";
     ds.textContent = c.desc;
     info.appendChild(nm); info.appendChild(ds);
+    if (c.beginner) {
+      div.classList.add("is-beginner");
+      var tag = document.createElement("div");
+      tag.className = "course-beginner-tag";
+      var tc = Lesson.totalCount(c);
+      tag.textContent = tc.done >= tc.all ? "✅ ぜんぶ クリア" : "🔰 パソコンが はじめての人は ここから（" + tc.done + " / " + tc.all + "）";
+      info.appendChild(tag);
+    }
     if (last) {
       var mark = document.createElement("div");
       mark.className = "quest-stars course-last";
@@ -3748,6 +3767,7 @@ function openQuestList(subjectKey) {
   $("#quests-title").dataset.subject = subjectKey;
   var box = $("#quest-list");
   box.innerHTML = "";
+  lessonBridgeCard(subjectKey, box);
 
   sub.quests.forEach(function (quest, i) {
     var prev = i === 0 ? null : sub.quests[i - 1];
@@ -3784,6 +3804,39 @@ function openQuestList(subjectKey) {
   });
   enableCardKeys();
   show("screen-quests");
+}
+
+/* エクセルの とうの 入り口に「🔰 エクセルが はじめて？」の カードを出す（はじめての ぼうけんの Excel の へやへ）。
+ * その へやを ぜんぶ クリアしたら 出さない。はじめての ぼうけんを えらべない せってい（config.js）でも 出さない */
+var LESSON_BRIDGES = { excel: "xl0" };
+function lessonBridgeCard(subjectKey, box) {
+  var key = LESSON_BRIDGES[subjectKey];
+  var start = availableCourses().filter(function (c) { return c.lessons && c.lessons.some(function (s) { return s.key === key; }); })[0];
+  if (!key || !start) return;
+  var sub = Lesson.subjectDef(key);
+  if (!sub || Lesson.doneCount(sub) >= sub.chapters.length) return;
+  var div = document.createElement("div");
+  div.className = "quest-card window lesson-bridge";
+  var icon = document.createElement("div");
+  icon.className = "course-icon";
+  icon.textContent = "🔰";
+  var info = document.createElement("div");
+  info.className = "quest-info";
+  var nm = document.createElement("div");
+  nm.className = "quest-name";
+  nm.textContent = "はじめて？ ➡ " + sub.icon + " " + sub.label;
+  var ds = document.createElement("div");
+  ds.className = "quest-desc";
+  ds.textContent = "👀 みて ✋ さわって おぼえよう（" + Lesson.doneCount(sub) + " / " + sub.chapters.length + "）";
+  info.appendChild(nm); info.appendChild(ds);
+  div.appendChild(icon); div.appendChild(info);
+  div.onclick = function () {
+    Sound.select();
+    save.course = start.key;
+    persist();
+    Lesson.openList(key);
+  };
+  box.appendChild(div);
 }
 
 /* エキスパートのかくしダンジョン：クエスト一覧＋末尾の裏ボスカード */
@@ -3924,15 +3977,17 @@ function openStatus() {
   var li = levelInfo(save.xp);
   var acc = save.stats.answered ? Math.round(save.stats.correct / save.stats.answered * 100) : 0;
   $("#status-stats").innerHTML = "";
+  var def = currentCourseDef();
+  var lessonDone = def.lessons ? Lesson.totalCount(def) : null;
   [
     ["こたえた かず", save.stats.answered + " 回"],
     ["せいかいりつ", acc + " %"],
     ["さいだいコンボ", save.stats.bestCombo + " れんぞく"],
     ["ボスとうばつ", save.stats.bossWins + " 体"],
     ["たいさく こうもく", currentCourseDef().label],
-    ["クエストたっせい", courseClearedCount() + " / " + courseQuests().length],
-    ["あつめた ★", courseStars() + " / " + (courseQuests().length * 3)],
-    ["もぎけんてい さいこう", (function () {
+    lessonDone ? ["クリアした しょう", lessonDone.done + " / " + lessonDone.all] : ["クエストたっせい", courseClearedCount() + " / " + courseQuests().length],
+    lessonDone ? null : ["あつめた ★", courseStars() + " / " + (courseQuests().length * 3)],
+    lessonDone ? null : ["もぎけんてい さいこう", (function () {
       var ex = save.exams || {};
       return currentCourseDef().exams.map(function (d) {
         return d.label.replace(/\s*もぎ.*$/, "") + " " + (ex[d.key] ? ex[d.key].best + "てん" : "—");
@@ -3947,6 +4002,7 @@ function openStatus() {
     ["そうび", equippedItems().map(function (it) { return it.name; }).join("・") || "なし"],
     ["しょうごう", (save.finalClear || Object.keys(save.finalClears).length) ? "まおうを たおせし者" : rankFor(li.level)]
   ].forEach(function (pair) {
+    if (!pair) return;
     var dt = document.createElement("dt"); dt.textContent = pair[0];
     var dd = document.createElement("dd"); dd.textContent = pair[1];
     $("#status-stats").appendChild(dt);
@@ -4389,6 +4445,7 @@ window.addEventListener("DOMContentLoaded", function () {
   $("#result-retry").onclick = retryBattle;
   $("#btn-mute").onclick = function () { Sound.cycleMode(); updateMuteButton(); Sound.select(); };
   $("#btn-reset").onclick = resetData;
+  Lesson.init();
 
   show("screen-title");
 });

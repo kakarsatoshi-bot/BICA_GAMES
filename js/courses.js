@@ -8,12 +8,15 @@
  * - menu     : メニューに出すボタンの順番。"subject:<科目キー>" は科目ボタン（JS で作る）
  * - vocabLink: タイトルに MOS単語帳のリンクを出すか
  * - countdown: GAME_CONFIG.EXAM_DATES の試験日カウントダウンを出すか（MOS だけ）
+ * - lessons  : （任意）はじめての ぼうけん（入門）の へや（js/lessons_data.js の LESSON_DATA_*）。
+ *              "lesson:<へやの key>" を menu に書くと、メニューに へやの ボタンが出る（js/lessons.js）
+ * - beginner : （任意）true なら「対策項目を えらぶ」で 🔰 の しるしを付けて いちばん上に出す
  * - scopes   : （任意）復習・まおうの城・めいきゅう・もぎけんていの「はんい」の選択肢。
  *              subjects は科目キーの配列。問題の入っている科目が2つ以上のときだけ、メニューに選択ボタンが出る。
  *              えらんだ はんいは save.scopes[項目のキー] に保存する（key は変えない）
  *
  * 経験値・レベル・称号・実績・図鑑・ミッションは項目をまたいで共通（1人1セーブ）。
- * ⚠️ key（"mos" / "ipa_fe"）は save.course に保存されるので変えない。
+ * ⚠️ key（"start" / "mos" / "ipa_fe"）は save.course に保存されるので変えない。
  * 表示する項目は config.js の GAME_CONFIG.COURSES でしぼれる（1つだけなら選択画面を飛ばす）。
  * 問題が1問も入っていない項目は、COURSES に書いてあっても出さない。
  * ========================================================= */
@@ -23,6 +26,21 @@ window.QUEST_DATA_FE_A = window.QUEST_DATA_FE_A || { subject: "fe_a", label: "�
 window.QUEST_DATA_FE_B = window.QUEST_DATA_FE_B || { subject: "fe_b", label: "科目B の 道場", quests: [] };
 
 var COURSES = [
+  {
+    /* はじめての ぼうけん：パソコン・Excel を さわったことが ない人の ための 入門。
+     * クイズの まえに「見る → さわる → たしかめる」で おぼえる（js/lessons.js）。もぎけんてい・復習は ない */
+    key: "start", label: "はじめての ぼうけん", sub: "ゼロから スタート", icon: "🔰",
+    logo: "START", subtitle: "〜 はじめての ぼうけんの書 〜", copy: "BICA はじめての パソコン・Excel",
+    desc: "🖱️ マウス ・ ⌨️ キーボード ・ 💾 ほぞん ・ ▦ エクセルの きほん を、見て さわって おぼえる",
+    beginner: true,
+    subjects: [],
+    lessons: [LESSON_DATA_PC, LESSON_DATA_XL0],
+    exams: [],
+    menu: ["lesson:pc", "lesson:xl0", "avatar", "ranking", "status"],
+    finalText: "",
+    vocabLink: false,
+    countdown: false
+  },
   {
     key: "mos", label: "MOS", sub: "ワード・エクセル", icon: "🗼",
     logo: "MOS", subtitle: "〜 ワード・エクセル ぼうけんの書 〜", copy: "BICA MOS対策クエスト",
