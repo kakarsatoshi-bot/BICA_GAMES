@@ -78,6 +78,26 @@ var Fx = (function () {
     var cols = COLORS[kind] || COLORS.slash;
     var crit = !!o.crit;
 
+    /* 技の 絵（斬撃・いなずま・ほのお…）は、モンスター・背景と 同じ ドットで 背景エンジンが 描く。
+     * ここでは 飛びちる 粒・ゆれ・ひかり だけを 足す。動かせない ときは 下の むかしの 演出に する。 */
+    if (typeof StageBg !== "undefined" && StageBg.playerAttack && StageBg.playerAttack(kind, { crit: crit, color: o.color })) {
+      var up = kind === "fire";
+      later(kind === "meteor" ? 200 : kind === "ice" ? 160 : 60, function () {
+        Juice.burst(g.x, g.y + (up ? 20 : 0), { n: kind === "slash" ? 10 : 18, colors: kind === "slash" ? [o.color || "#ffd23b", "#ffffff"] : cols,
+          speed: 300, size: 5, g: up ? -160 : 300, angle: up ? -Math.PI / 2 : undefined, spread: up ? 1.6 : undefined, life: 0.7 });
+        if (kind === "meteor") Juice.shake(0.3);
+      });
+      later(150, function () {
+        if (!crit) return;
+        Juice.burst(g.x, g.y, { n: 24, colors: ["#ffffff", "#ffd23b", "#ff5d7a"], speed: 480, size: 6, shape: "star" });
+        Juice.hitStop(90);
+      });
+      flash("rgba(255,255,255," + (crit ? ".32" : ".2") + ")", 220);
+      Juice.shake(crit ? 0.5 : (kind === "slash" ? 0.18 : 0.3));
+      Juice.buzz(crit ? [20, 30, 40] : 15);
+      return;
+    }
+
     if (kind === "bolt") {
       sprite("fxBolt", "gold", 5, "fx-bolt", 460, p.x, p.y - 8);
       Juice.bolt(g.x, g.y, { top: Juice.stageRect().top, width: crit ? 12 : 8 });
@@ -155,7 +175,9 @@ var Fx = (function () {
     Juice.textLayer().appendChild(wrap);
     setTimeout(function () { wrap.remove(); }, 1000);
 
+    var hd = typeof StageBg !== "undefined" && StageBg.playerAttack && StageBg.playerAttack("special", {});
     later(520, function () {
+      if (hd) return;   // 十字の 斬撃は 背景エンジンが ドットで 描く
       var cols = COLORS.special;
       [[-90, -90, 90, 90], [90, -90, -90, 90], [-110, 0, 110, 0], [0, -110, 0, 110]].forEach(function (v, i) {
         Juice.line(g.x + v[0], g.y + v[1], g.x + v[2], g.y + v[3], { color: cols[(i % 4) + 1], width: 16, dur: 0.28, delay: i * 0.07 });
@@ -164,8 +186,10 @@ var Fx = (function () {
     later(860, function () {
       Juice.flash("#ffffff", 0.35, 420);
       Juice.rays(g.x, g.y, { dur: 1.1, len: 320, alpha: 0.5 });
-      Juice.ring(g.x, g.y, { color: "#ffffff", r1: 220, width: 16, dur: 0.6 });
-      Juice.ring(g.x, g.y, { color: "#ffd23b", r1: 150, width: 10, dur: 0.5 });
+      if (!hd) {
+        Juice.ring(g.x, g.y, { color: "#ffffff", r1: 220, width: 16, dur: 0.6 });
+        Juice.ring(g.x, g.y, { color: "#ffd23b", r1: 150, width: 10, dur: 0.5 });
+      }
       Juice.burst(g.x, g.y, { n: 60, colors: COLORS.special, speed: 640, size: 9, shape: "star", life: 0.9 });
       Juice.shake(0.9);
       Juice.hitStop(130);

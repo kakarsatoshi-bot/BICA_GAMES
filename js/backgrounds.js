@@ -387,6 +387,7 @@ var StageBg = (function () {
   var bgCv = null, theme = "grass", light = 0.82;
   var scene = null, sceneKey = "", work = null, fxWork = null, fxCv = null, fxDirty = false;
   var enemy = null;          // { cv, shape, pal, buf }
+  var fxList = [];           // こちらの こうげきの エフェクト { kind, t0, o }
   var atkT = -9, lastK = 1.75, lastTick = 0, running = false, dirty = true, geo = null;
 
   function isLow() { return typeof Juice !== "undefined" && Juice.isLow && Juice.isLow(); }
@@ -454,7 +455,7 @@ var StageBg = (function () {
     }
     /* こうげきの エフェクト */
     var fc = ensureFx();
-    if (fc && (atk || fxDirty)) {
+    if (fc && (atk || fxDirty || fxList.length)) {
       sizeCanvas(fc, g);
       var fw = fxWork.getContext("2d"), f2 = fc.getContext("2d");
       fw.clearRect(0, 0, g.W, g.H);
@@ -462,10 +463,16 @@ var StageBg = (function () {
         var pal = (typeof PIXEL_PALETTES !== "undefined" && PIXEL_PALETTES[enemy.pal]) || { 1: "#4fc24f", 3: "#a6e85e" };
         MonsterHD.fx(fw, enemy.shape, at, { cx: Math.round(g.mx), cy: Math.round(g.feet - 20), feet: Math.round(g.feet), W: g.W, H: g.H, col: pal[1], acc: pal[3] });
       }
+      var geoFx = { cx: Math.round(g.mx), cy: Math.round(g.feet - 20), feet: Math.round(g.feet), W: g.W, H: g.H };
+      fxList = fxList.filter(function (e) { return t - e.t0 < (MonsterHD.PLAYER_FX_DUR[e.kind] || 0.6); });
+      fxList.forEach(function (e) {
+        geoFx.color = e.o.color; geoFx.crit = e.o.crit;
+        MonsterHD.playerFx(fw, e.kind, t - e.t0, geoFx);
+      });
       f2.imageSmoothingEnabled = false;
       f2.clearRect(0, 0, fc.width, fc.height);
       f2.drawImage(fxWork, 0, 0, fc.width, fc.height);
-      fxDirty = atk;
+      fxDirty = atk || fxList.length > 0;
     }
   }
 
@@ -511,7 +518,7 @@ var StageBg = (function () {
   function setEnemy(canvas, shape, paletteKey) {
     if (!enemy || enemy.cv !== canvas) enemy = { cv: canvas, buf: new P.Buf(MS, MS) };
     enemy.shape = shape; enemy.pal = paletteKey;
-    atkT = -9;
+    atkT = -9; fxList = [];
     /* はじめに 1枚 描いて、キャンバスの たて横の 比を 決めておく（レイアウトが ここで 決まる） */
     MonsterHD.paint(enemy.buf, shape, paletteKey, 1.2);
     if (canvas.width !== canvas.height || canvas.width < MS) { canvas.width = MS; canvas.height = MS; }
@@ -530,8 +537,16 @@ var StageBg = (function () {
     return true;
   }
 
+  /* こちらの こうげきの エフェクト（正解したとき）。動かせない ときは false（よぶ側が むかしの 演出に する） */
+  function playerAttack(kind, o) {
+    if (!enemy || !bgCv || isLow() || !geo || !geo.shown) return false;
+    fxList.push({ kind: kind, t0: now(), o: o || {} });
+    fxDirty = true;
+    return true;
+  }
+
   return {
-    draw: draw, setLight: setLight, setEnemy: setEnemy, attack: attack, timeOfDay: timeOfDay,
+    draw: draw, setLight: setLight, setEnemy: setEnemy, attack: attack, playerAttack: playerAttack, timeOfDay: timeOfDay,
     forQuest: function (questId) { return QUEST_BG[questId] || "grass"; }
   };
 })();

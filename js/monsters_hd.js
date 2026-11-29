@@ -381,5 +381,143 @@ var MonsterHD = (function () {
     }
   }
 
-  return { SIZE: SIZE, SHAPES: SHAPES, paint: paint, draw: draw, fx: fx, FX_END: FX_END };
+  /* ---------- こちらの こうげきの エフェクト（正解したとき） ----------
+   * kind: slash（剣）/ bolt（いなずま）/ fire（ごうか）/ ice（ふぶき）/ meteor（りゅうせい）/ special（ひっさつわざ）
+   * at：はじめてからの 秒。o：{ cx, cy, feet, W, H, color（剣の色）, crit } すべて 背景の ドット単位 */
+  var PLAYER_FX_DUR = { slash: 0.5, bolt: 0.55, fire: 0.65, ice: 0.6, meteor: 0.75, special: 1.45 };
+
+  /* 三日月の 斬撃：a0 から a1 へ 走り、そのあと 点々で 消える */
+  function crescent(ctx, cx, cy, R, a0, a1, at, col, core) {
+    var u = Math.min(1, at / 0.1), fade = at > 0.14 ? (at - 0.14) / 0.2 : 0;
+    if (fade >= 1) return;
+    var n = Math.ceil(R * Math.abs(a1 - a0) * 1.6);
+    for (var i = 0; i <= n * u; i++) {
+      var k = i / n, a = a0 + (a1 - a0) * k, th = Math.sin(k * Math.PI) * 4 + 1;
+      for (var r = 0; r < th; r++) {
+        var x = Math.round(cx + Math.cos(a) * (R - r)), y = Math.round(cy + Math.sin(a) * (R - r));
+        if (fade && bay(x, y) < fade) continue;
+        ctx.fillStyle = r < 1 || r > th - 2 ? col : core;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+  /* 命中の 星形の ひかり */
+  function starburst(ctx, cx, cy, u, big, cols) {
+    if (u < 0 || u > 1) return;
+    var len = (big ? 12 : 7) + u * (big ? 14 : 8), inner = u * (big ? 9 : 5);
+    for (var i = 0; i < 8; i++) {
+      var a = i * Math.PI / 4 + 0.2, l = i % 2 ? len * 0.6 : len;
+      for (var r = inner; r < l; r++) {
+        var x = Math.round(cx + Math.cos(a) * r), y = Math.round(cy + Math.sin(a) * r);
+        if (bay(x, y) < u * 0.9) continue;
+        ctx.fillStyle = r < l * 0.5 ? cols[0] : cols[1];
+        ctx.fillRect(x, y, i % 2 ? 1 : 2, i % 2 ? 1 : 2);
+      }
+    }
+    if (u < 0.45) { ctx.fillStyle = "#ffffff"; ctx.fillRect(cx - 2, cy - 2, 5, 5); }
+  }
+  function diamond(ctx, cx, cy, r, col, core) {
+    for (var y = -r; y <= r; y++) {
+      var w = r - Math.abs(y);
+      ctx.fillStyle = col; ctx.fillRect(Math.round(cx - w * 0.5), Math.round(cy + y), Math.max(1, Math.round(w)), 1);
+      if (w > 1.5) { ctx.fillStyle = core; ctx.fillRect(Math.round(cx - w * 0.5) + 1, Math.round(cy + y), 1, 1); }
+    }
+  }
+  function streak(ctx, x0, y0, x1, y1, u, cols, th) {
+    var n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
+    for (var i = Math.max(0, Math.floor(n * (u - 0.55))); i <= n * Math.min(1, u); i++) {
+      var k = i / n, tail = (n * Math.min(1, u) - i) / (n * 0.55);
+      if (bay(i, i * 3) < tail * 0.9) continue;
+      ctx.fillStyle = tail < 0.25 ? "#ffffff" : cols[tail < 0.6 ? 0 : 1];
+      var w = Math.max(1, Math.round(th * (1 - tail * 0.7)));
+      ctx.fillRect(Math.round(x0 + (x1 - x0) * k), Math.round(y0 + (y1 - y0) * k), w, w);
+    }
+  }
+
+  function playerFx(ctx, kind, at, o) {
+    var cx = o.cx, cy = o.cy, i, x, y, u;
+    var c0 = o.color || "#ffd23b";
+    if (kind === "slash") {
+      crescent(ctx, cx + 4, cy + 2, 22, -2.5, 0.5, at, c0, "#ffffff");
+      if (o.crit) crescent(ctx, cx - 4, cy + 2, 22, Math.PI + 2.5, Math.PI - 0.5, at - 0.08, "#ffffff", "#fff3c4");
+    } else if (kind === "bolt") {
+      if (at < 0.34) {
+        var seed = (at * 22) | 0, px = cx + (hsh(seed) % 9) - 4, py = 0, segs = 7;
+        for (i = 1; i <= segs; i++) {
+          var nx = i === segs ? cx : cx + (hsh(seed * 7 + i) % 17) - 8, ny = Math.round(cy * i / segs);
+          var n = Math.max(1, ny - py);
+          for (var j = 0; j <= n; j++) {
+            x = Math.round(px + (nx - px) * j / n); y = py + j;
+            ctx.fillStyle = "#fff27a"; ctx.fillRect(x - 1, y, 3, 1);
+            ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y, 1, 1);
+          }
+          if (i === 3 || i === 5) for (j = 0; j < 7; j++) { ctx.fillStyle = "#6ee7ff"; ctx.fillRect(nx + (i === 3 ? j : -j), ny + j, 1, 1); }
+          px = nx; py = ny;
+        }
+        ctx.fillStyle = "#ffffff"; ctx.globalAlpha = 0.5; ctx.fillRect(cx - 7, cy - 3, 15, 7); ctx.globalAlpha = 1;
+      }
+    } else if (kind === "fire") {
+      var env = at < 0.12 ? at / 0.12 : at > 0.42 ? Math.max(0, 1 - (at - 0.42) / 0.2) : 1;
+      for (x = -15; x <= 15; x++) {
+        var hgt = (1 - Math.abs(x) / 15) * (30 + Math.sin(x * 1.3 + at * 34) * 6 + Math.sin(x * 0.6 - at * 20) * 4) * env;
+        for (y = 0; y < hgt; y++) {
+          var f = y / hgt, core = Math.abs(x) / 15 + f;
+          if (f > 0.7 && bay(cx + x, y + ((at * 30) | 0)) < (f - 0.7) * 3) continue;
+          ctx.fillStyle = core < 0.45 ? "#fff6c0" : core < 0.8 ? "#ffd23b" : core < 1.15 ? "#ff9d3b" : "#ff5d3b";
+          ctx.fillRect(cx + x, Math.round(o.feet - y), 1, 1);
+        }
+      }
+    } else if (kind === "ice") {
+      if (at < 0.16) {
+        u = at / 0.16;
+        for (i = 0; i < 6; i++) { var a = i * Math.PI / 3 - 0.5; diamond(ctx, cx + Math.cos(a) * 40 * (1 - u), cy + Math.sin(a) * 30 * (1 - u), 4, "#6ee7ff", "#ffffff"); }
+      } else if (at < 0.5) {
+        u = (at - 0.16) / 0.34;
+        for (i = 0; i < 7; i++) {
+          var a2 = -Math.PI + i * Math.PI / 6, len = (i % 2 ? 16 : 24) * Math.min(1, u * 3);
+          for (var r = 0; r < len; r++) {
+            x = Math.round(cx + Math.cos(a2) * r); y = Math.round(o.feet + Math.sin(a2) * r);
+            if (u > 0.6 && bay(x, y) < (u - 0.6) * 2.5) continue;
+            var w = Math.max(1, Math.round((1 - r / len) * 4));
+            ctx.fillStyle = r > len - 3 ? "#ffffff" : i % 2 ? "#b8f3ff" : "#6ee7ff";
+            ctx.fillRect(x - (w >> 1), y, w, 1);
+          }
+        }
+        P.ring(ctx, cx, cy + 4, 8 + u * 26, (8 + u * 26) * 0.5, "#b8f3ff", u < 0.5 ? 2 : 1);
+      }
+    } else if (kind === "meteor") {
+      for (i = 0; i < 4; i++) {
+        var t0 = i * 0.085, ox = (i - 1.5) * 9, oy = (i % 2) * 5 - 2;
+        u = (at - t0) / 0.2;
+        if (u > 0 && u < 1.55) streak(ctx, cx + ox + 52, cy + oy - 58, cx + ox, cy + oy, u, [i % 2 ? "#ff5d7a" : "#c79bff", "#7a4ad0"], 3);
+        if (u >= 1 && u < 2.2) P.ring(ctx, cx + ox, cy + oy, 3 + (u - 1) * 9, 2 + (u - 1) * 6, i % 2 ? "#ffd23b" : "#ffffff", 1);
+      }
+    } else if (kind === "special") {
+      var S = [[-1, -1, 1, 1, "#ffd23b"], [1, -1, -1, 1, "#6ee7ff"], [-1.2, 0, 1.2, 0, "#ff5d7a"], [0, -1.2, 0, 1.2, "#6ef08c"]], L = Math.max(o.W, o.H) * 0.5;
+      for (i = 0; i < 4; i++) {
+        u = (at - 0.52 - i * 0.07) / 0.16;
+        if (u > 0 && at < 1.0) {
+          var q = S[i], n2 = Math.ceil(L * 2.4), fade = at > 0.84 ? (at - 0.84) / 0.16 : 0;
+          for (var k2 = 0; k2 <= n2 * Math.min(1, u); k2++) {
+            var kk = k2 / n2, th = Math.sin(kk * Math.PI) * 4 + 1;
+            x = Math.round(cx + (q[0] + (q[2] - q[0]) * kk) * L); y = Math.round(cy + (q[1] + (q[3] - q[1]) * kk) * L * 0.75);
+            if (fade && bay(x, y) < fade) continue;
+            ctx.fillStyle = q[4]; ctx.fillRect(x - (th >> 1), y - (th >> 1), th, th);
+            ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+      if (at >= 0.86) {
+        u = (at - 0.86) / 0.55;
+        starburst(ctx, cx, cy, u, true, ["#ffffff", "#ffd23b"]);
+        for (i = 0; i < 3; i++) { var rr = (u - i * 0.12) * Math.max(o.W, o.H) * 0.75; if (rr > 2 && u < 1) P.ring(ctx, cx, cy, rr, rr * 0.7, i === 1 ? "#ffd23b" : "#ffffff", u < 0.5 ? 2 : 1); }
+      }
+      return;
+    }
+    /* 命中の ひかり（0.15秒から） */
+    starburst(ctx, cx, cy, (at - 0.15) / 0.3, !!o.crit, o.crit ? ["#ffffff", "#ffd23b"] : ["#ffffff", c0]);
+    if (o.crit && at > 0.15 && at < 0.5) P.ring(ctx, cx, cy, (at - 0.15) * 110, (at - 0.15) * 80, "#ffffff", 2);
+  }
+
+  return { SIZE: SIZE, SHAPES: SHAPES, paint: paint, draw: draw, fx: fx, FX_END: FX_END, playerFx: playerFx, PLAYER_FX_DUR: PLAYER_FX_DUR };
 })();
