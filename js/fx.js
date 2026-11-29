@@ -174,15 +174,22 @@ var Fx = (function () {
     });
   }
 
-  /* 敵の反撃（まちがえたとき）：ツメの引っかき＋赤いフラッシュ */
+  /* 敵の反撃（まちがえたとき）：モンスターごとの 技＋赤いフラッシュ */
   function claw() {
+    /* モンスターごとの 技（ため → こうげき → 命中）は 背景エンジンが 描く。命中の 瞬間に 合わせて 画面を ゆらす。
+     * 動かせない とき（「ひかえめ」設定・敵を かくしている 画面問題）は、むかしの ツメの 演出に する。 */
+    var hd = typeof StageBg !== "undefined" && StageBg.attack && StageBg.attack();
+    function hit() {
+      flash("rgba(255,80,100,.28)", 320);
+      var s = Juice.stageRect();
+      Juice.burst(s.left + s.width / 2, s.top + s.height / 2, { n: 10, colors: ["#ff5d7a", "#9e2b2b"], speed: 260, size: 6 });
+      Juice.shake(0.55);
+      Juice.buzz([60, 40, 60]);
+    }
+    if (hd) { later(300, hit); return; }
     var c = stageCenter();
     sprite("fxClaw", "red", 7, "fx-claw", 470, c.x, c.y);
-    flash("rgba(255,80,100,.28)", 320);
-    var s = Juice.stageRect();
-    Juice.burst(s.left + s.width / 2, s.top + s.height / 2, { n: 10, colors: ["#ff5d7a", "#9e2b2b"], speed: 260, size: 6 });
-    Juice.shake(0.55);
-    Juice.buzz([60, 40, 60]);
+    hit();
   }
 
   /* 敵をたおしたとき：ドット絵がバラバラにくだけ散る */

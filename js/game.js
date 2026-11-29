@@ -916,8 +916,11 @@ function examTimeUp() {
 
 function setStageTheme(theme) {
   battle.theme = theme;
+  /* 世界の あかり：クエストの ★ が ふえるほど 色が もどり、自販機 → 街灯 → 遠くの 窓 の 順に ともる */
+  var qs = battle.mode === "quest" && battle.quest ? save.quests[battle.quest.id] : null;
+  StageBg.setLight(battle.mode === "quest" ? [0.45, 0.65, 0.82, 1][Math.min(3, (qs && qs.stars) || 0)] : 0.82);
   StageBg.draw($("#stage-bg"), theme);
-  Fx.ambient(theme);
+  Fx.stopAmbient();   // 粒（ほたる・花びら）は 背景が 自分で 描く
 }
 
 function battleBgm() {
@@ -1295,7 +1298,7 @@ function showTurn() {
 
   /* もぎけんていは出現メッセージなしでテンポよく出題する */
   if (battle.mode === "exam") {
-    drawSprite(canvas, m.shape, m.palette, 9);
+    StageBg.setEnemy(canvas, m.shape, m.palette);
     setEnemyAnim("spawn");
     tag.textContent = m.name;
     tag.classList.remove("shiny");
@@ -1309,7 +1312,7 @@ function showTurn() {
 
   function appear() {
     if (!battleLive(b, turn)) return;
-    drawSprite(canvas, m.shape, m.palette, bossLike ? 12 : 9);
+    StageBg.setEnemy(canvas, m.shape, m.palette);
     setEnemyAnim(enteringBoss ? "spawn-boss" : "spawn");
     tag.textContent = (battle.isShiny ? "✨ " : "") + m.name;
     tag.classList.toggle("shiny", battle.isShiny);
@@ -4095,7 +4098,7 @@ function openBestiary() {
 
     var shinyPal = save.shinyMonsters[m.name];
     var cv = document.createElement("canvas");
-    if (seen) drawSprite(cv, m.shape, shinyPal || m.palette, 5);
+    if (seen) drawSprite(cv, m.shape, shinyPal || m.palette, 40 / 12);   // ずかんの ます目は 40px
 
     var info = document.createElement("div");
     info.className = "bestiary-info";

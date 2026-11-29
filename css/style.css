@@ -322,6 +322,8 @@ input[type="text"]:focus, select:focus { border-color: var(--key); outline: none
   image-rendering: pixelated;
 }
 #enemy-canvas { position: relative; z-index: 1; }
+/* モンスターの こうげきの エフェクト（js/backgrounds.js が 描く）。背景と 同じ 大きさで、モンスターの 上に かさねる */
+#stage-fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
 .nametag {
   position: relative;
   z-index: 1;
