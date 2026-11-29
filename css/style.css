@@ -846,7 +846,7 @@ canvas.ph-avatar, #battle-avatar, #avatar-preview, .job-card canvas, #card-img {
 .job-card.is-current { border-color: var(--key); }
 #avatar-done { margin-top: 14px; }
 /* 戦闘画面：モンスターと向かい合う（せまい画面では出さない） */
-#battle-avatar { position: absolute; left: 8px; bottom: 6px; z-index: 1; height: 68px; width: auto; }   /* 3頭身（v3.13〜）に 合わせて 少し 大きく */
+#battle-avatar { position: absolute; left: 8px; bottom: 6px; z-index: 1; height: 100px; width: auto; }   /* 約4.5頭身の 立ち絵（v3.13〜） */
 /* PC は モンスターの箱を少し広げて、モンスターと名札を右へずらす（アバターと重ならないように） */
 @media (min-width: 601px) {
   #screen-battle .battle-head { grid-template-columns: 240px minmax(0, 1fr); }
@@ -1122,7 +1122,7 @@ kbd.key { display: inline-block; padding: 0 5px; margin: 0 2px; border: 1px soli
   .in-battle:not(.wide-battle) #screen-battle .battle-head:not(:has(.hotspot-mode)) { grid-template-columns: 300px minmax(0, 1fr); }
   .in-battle:not(.wide-battle) #screen-battle .battle-stage:not(.hotspot-mode) { height: 200px; }
   .in-battle:not(.wide-battle) #screen-battle #enemy-canvas { height: 112px; }
-  .in-battle:not(.wide-battle) #screen-battle #battle-avatar { height: 90px; }
+  .in-battle:not(.wide-battle) #screen-battle #battle-avatar { height: 120px; }
   .in-battle:not(.wide-battle) #screen-battle .nametag { font-size: 14px; margin-top: 4px; padding: 0 10px; }
   .in-battle:not(.wide-battle) #screen-battle .quick-bar,
   .in-battle:not(.wide-battle) #screen-battle .special-gauge { height: 20px; }
@@ -1138,7 +1138,7 @@ kbd.key { display: inline-block; padding: 0 5px; margin: 0 2px; border: 1px soli
   .in-battle.wide-battle #screen-battle:has(.battle-body.no-side):not(:has(.hotspot-mode)) :is(.battle-head, .battle-body) { max-width: 900px; }
   .in-battle.wide-battle #screen-battle .battle-stage:not(.hotspot-mode) { height: 124px; }
   .in-battle.wide-battle #screen-battle #enemy-canvas { height: 68px; }
-  .in-battle.wide-battle #screen-battle #battle-avatar { height: 58px; }
+  .in-battle.wide-battle #screen-battle #battle-avatar { height: 84px; }
 }
 
 
