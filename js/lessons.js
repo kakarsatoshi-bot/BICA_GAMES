@@ -1597,6 +1597,94 @@ var Lesson = (function () {
       c.target = btns[0];
     },
 
+    /* ---------- かいはつ：ウォーターフォール と アジャイル ---------- */
+    dev: function (c, p) {
+      var box = el("div", "ls-dev", null, c.stage);
+      c.layer = box;
+      if (p.mode === "waterfall") {
+        var names = ["ようけんていぎ", "せっけい", "プログラミング", "テスト", "うんよう"];
+        var steps = names.map(function (n, i) {
+          var d = el("div", "ls-dev-fall", n, box);
+          c.place(d, 12 + i * 19, 16 + i * 15);
+          return d;
+        });
+        var drop = el("div", "ls-flyer ls-dev-drop", "💧", box);
+        var back = el("div", "ls-dev-back", "↩ もどるのは たいへん", box);
+        c.place(back, 34, 86);
+        var list = steps.map(function (d, i) {
+          return [i ? 800 : 400, function () {
+            steps.forEach(function (x, j) { x.classList.toggle("on", j <= i); });
+            var q = c.posOf(d);
+            drop.style.transitionDuration = i ? "700ms" : "0ms";
+            c.place(drop, q.x, q.y - 9);
+            Sound.select();
+          }];
+        });
+        list.push([900, function () { back.classList.add("on"); }]);
+        c.loop(function () { steps.forEach(function (x) { x.classList.remove("on"); }); back.classList.remove("on"); }, list, 1600);
+        return;
+      }
+      /* アジャイル：みじかい くりかえしで すこしずつ できあがる */
+      var ring = el("div", "ls-dev-ring", null, box);
+      var parts = ["けいかく", "つくる", "みせる", "ふりかえり"];
+      var cells = parts.map(function (n, i) {
+        var d = el("div", "ls-dev-step", n, ring);
+        var ang = (i / parts.length) * Math.PI * 2 - Math.PI / 2;
+        d.style.left = (50 + Math.cos(ang) * 38) + "%";
+        d.style.top = (50 + Math.sin(ang) * 38) + "%";
+        return d;
+      });
+      var label = el("div", "ls-dev-sprint", "", ring);
+      var product = el("div", "ls-dev-product", null, box);
+      el("div", "ls-dev-plabel", "できあがり", product);
+      var pieces = el("div", "ls-dev-pieces", "", product);
+      var list2 = [];
+      [1, 2, 3].forEach(function (n) {
+        parts.forEach(function (_, i) {
+          list2.push([i || n > 1 ? 450 : 300, function () {
+            label.textContent = "スプリント " + n;
+            cells.forEach(function (x, j) { x.classList.toggle("on", j === i); });
+            if (i === 2) { pieces.textContent += "🧩"; Sound.select(); }
+          }]);
+        });
+      });
+      c.loop(function () { pieces.textContent = ""; label.textContent = ""; cells.forEach(function (x) { x.classList.remove("on"); }); }, list2, 1800);
+    },
+
+    /* ---------- じゅんばんに クリック（p.items が ただしい じゅん） ---------- */
+    order: function (c, p) {
+      var box = el("div", "ls-ord", null, c.stage);
+      c.layer = box;
+      var slots = el("div", "ls-ord-slots", null, box);
+      var slotEls = p.items.map(function (_, i) {
+        var s = el("div", "ls-ord-slot", null, slots);
+        el("span", "ls-ord-num", String(i + 1), s);
+        el("span", "ls-ord-text", "", s);
+        return s;
+      });
+      var pool = el("div", "ls-ord-pool", null, box);
+      var pos = 0;
+      var cards = shuffleCopy(p.items.map(function (t, i) { return { t: t, i: i }; })).map(function (it) {
+        var b = el("button", "ls-ord-card ls-target", it.t, pool);
+        b.type = "button";
+        b.addEventListener("click", function () {
+          if (cur.ok || b.disabled) return;
+          if (it.i !== pos) { c.miss(cardFor(pos)); return; }
+          b.disabled = true;
+          b.classList.add("used");
+          slotEls[pos].classList.add("on");
+          slotEls[pos].querySelector(".ls-ord-text").textContent = it.t;
+          Sound.select();
+          pos++;
+          if (pos >= p.items.length) c.done();
+        });
+        b._i = it.i;
+        return b;
+      });
+      function cardFor(i) { return cards.filter(function (b) { return b._i === i; })[0]; }
+      c.target = function () { return cardFor(pos); };
+    },
+
     /* マウスを うごかす ➡ やじるしが うごく */
     mouseMove: function (c) {
       c.monitor();
