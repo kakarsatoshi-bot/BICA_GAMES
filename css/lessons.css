@@ -801,6 +801,36 @@
 .ls-cr-ask { position: absolute; left: 50%; top: 77%; transform: translate(-50%, -50%); width: 76%; }
 .ls-cr-ask .ls-pc-choice { font-size: 2.8cqw; padding: .8cqw .4cqw; white-space: nowrap; }
 
+/* ---------- かいはつ：ウォーターフォール・アジャイル ---------- */
+.ls-dev { position: absolute; inset: 0; }
+.ls-dev-fall {
+  position: absolute; transform: translate(-50%, -50%); width: 20cqw; padding: 1cqw 0; text-align: center;
+  font-size: 2.6cqw; border-radius: 1cqw; background: #1a1a44; border: .35cqw solid #4a4a7a; transition: background .25s, border-color .25s;
+}
+.ls-dev-fall.on { background: #0e2a3e; border-color: var(--accent); color: #bff4ff; }
+.ls-dev-drop { font-size: 4cqw; }
+.ls-dev-back { position: absolute; transform: translate(-50%, -50%); font-size: 2.8cqw; color: #ff9aa5; opacity: 0; transition: opacity .3s; white-space: nowrap; }
+.ls-dev-back.on { opacity: 1; }
+.ls-dev-ring { position: absolute; left: 6%; top: 8%; width: 52%; height: 84%; }
+.ls-dev-ring::before { content: "🔄"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 16cqw; opacity: .18; }
+.ls-dev-step { position: absolute; transform: translate(-50%, -50%); font-size: 2.8cqw; padding: .6cqw 1.4cqw; border-radius: 1cqw; background: #1a1a44; border: .35cqw solid #4a4a7a; white-space: nowrap; transition: background .2s; }
+.ls-dev-step.on { background: #3a2e05; border-color: var(--key); color: var(--key); }
+.ls-dev-sprint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 3.4cqw; color: var(--accent); white-space: nowrap; }
+.ls-dev-product { position: absolute; right: 5%; top: 30%; width: 30%; padding: 1.4cqw; border-radius: 1.4cqw; border: .4cqw dashed #8a8ab0; text-align: center; }
+.ls-dev-plabel { font-size: 2.8cqw; color: #c8c8e8; }
+.ls-dev-pieces { font-size: 6cqw; min-height: 8cqw; letter-spacing: .4cqw; }
+
+/* ---------- じゅんばんに クリック ---------- */
+.ls-ord { position: absolute; inset: 4%; display: flex; flex-direction: column; justify-content: center; gap: 3cqw; }
+.ls-ord-slots { display: flex; gap: 1cqw; justify-content: center; }
+.ls-ord-slot { flex: 1; min-height: 9cqw; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4cqw; padding: .6cqw; border: .35cqw dashed #6a6a9a; border-radius: 1cqw; }
+.ls-ord-slot.on { border-style: solid; border-color: var(--ok); background: rgba(110, 240, 140, .08); }
+.ls-ord-num { font-size: 3cqw; color: var(--key); }
+.ls-ord-text { font-size: 2.3cqw; text-align: center; line-height: 1.3; }
+.ls-ord-pool { display: flex; flex-wrap: wrap; gap: 1.4cqw; justify-content: center; }
+.ls-ord-card { font-family: inherit; font-size: 2.8cqw; padding: 1cqw 1.8cqw; border-radius: 1cqw; cursor: pointer; background: #fff; color: #111; border: .35cqw solid #c8c8e8; }
+.ls-ord-card.used { opacity: .25; cursor: default; }
+
 /* ---------- できた・クリア ---------- */
 .ls-ok {
   position: absolute; left: 50%; top: 50%; z-index: 10; pointer-events: none;
