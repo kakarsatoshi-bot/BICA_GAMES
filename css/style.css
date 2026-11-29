@@ -1502,3 +1502,5 @@ tr.vx-jump td, tr.vx-jump th { border-top: 3px double #888 !important; }
   #screen-battle .battle-body.vis-side .vis { justify-content: flex-start; }
   #screen-battle .battle-body.vis-side .choices { grid-template-columns: 1fr !important; }
 }
+.battle-vis-q { font-size: 15px; line-height: 1.6; color: #fff; background: rgba(110,231,255,.08); border-left: 4px solid var(--key); padding: 6px 10px; margin-bottom: 8px; }
+.battle-vis-q::before { content: "❓ "; }

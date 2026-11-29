@@ -1622,6 +1622,11 @@ function placeVis(q) {
     main.insertBefore(box, main.firstChild);
   }
   body.classList.toggle("vis-side", wide);
+  /* 図の すぐ上にも 問題文を出す（問題文 → 図 → 問題文 と 目が行ったり来たりしないように） */
+  var cap = $("#battle-vis-q");
+  if (!cap) { cap = document.createElement("div"); cap.id = "battle-vis-q"; cap.className = "battle-vis-q"; }
+  if (q.vis) { JpText.set(cap, q.q); box.insertBefore(cap, box.firstChild); cap.classList.remove("hidden"); }
+  else cap.classList.add("hidden");
 }
 function layoutAfterPassage(hasPassage) {
   $("#battle-body").classList.toggle("no-side", !hasPassage);
