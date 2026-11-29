@@ -514,7 +514,7 @@ var Lesson = (function () {
         if (p.mode === "onoff") { formula.textContent = s[0] ? "💡 ＝ 1" : "⚫ ＝ 0"; value.textContent = ""; return; }
         if (p.show) { formula.textContent = s.join(""); value.textContent = "＝ ？"; return; }
         formula.textContent = on.length ? on.join(" ＋ ") : "0";
-        value.textContent = "＝ " + val();
+        value.textContent = "＝ " + val() + (p.hex ? "　➡ 16進 " + val().toString(16).toUpperCase() : "");
       }
       function setVal(n) { s = weights.map(function (w) { var b = n >= w ? 1 : 0; if (b) n -= w; return b; }); render(); }
       render();
@@ -530,7 +530,7 @@ var Lesson = (function () {
         return;
       }
       /* やってみる：ランプを おして target を つくる */
-      goal = el("div", "ls-bits-goal", "🎯 " + p.target, box);
+      goal = el("div", "ls-bits-goal", "🎯 " + (p.hex ? "16進 " + p.target.toString(16).toUpperCase() + "（＝ " + p.target + "）" : p.target), box);
       var want = weights.map(function (w) { return (p.target & w) ? 1 : 0; });
       c.target = function () {
         for (var i = 0; i < s.length; i++) if (s[i] !== want[i]) return lamps[i].lamp;
@@ -1267,6 +1267,334 @@ var Lesson = (function () {
       }
       plus.addEventListener("click", function () { change(1); });
       minus.addEventListener("click", function () { change(-1); });
+    },
+
+    /* ---------- IPA：ろんりえんざん（AND・OR・XOR） ----------
+     * スイッチ A・B と ランプ Y。右に しんりちひょう（いまの くみあわせの 行が 光る）。
+     * see：00→01→10→11 と じゅんに／target：スイッチを おして Y を その あたいに／show：[A, B] を 見せるだけ */
+    logic: function (c, p) {
+      var box = el("div", "ls-lg", null, c.stage);
+      c.layer = box;
+      var F = { AND: function (a, b) { return a & b; }, OR: function (a, b) { return a | b; }, XOR: function (a, b) { return a ^ b; } }[p.op];
+      var NAME = { AND: "AND（論理積）", OR: "OR（論理和）", XOR: "XOR（排他的論理和）" }[p.op];
+      var left = el("div", "ls-lg-left", null, box);
+      var sw = ["A", "B"].map(function (n) {
+        var row = el("div", "ls-lg-in", null, left);
+        el("span", "ls-lg-name", n, row);
+        var b = el("button", "ls-lg-sw", "0", row);
+        b.type = "button";
+        return b;
+      });
+      var gate = el("div", "ls-lg-gate", p.op, left);
+      var out = el("div", "ls-lg-out", null, left);
+      el("span", "ls-lg-name", "Y", out);
+      var lamp = el("div", "ls-lamp ls-lg-lamp", null, out);
+      var yv = el("span", "ls-lg-yv", "0", out);
+      var right = el("div", "ls-lg-right", null, box);
+      el("div", "ls-lg-title", NAME, right);
+      var table = el("div", "ls-lg-table", null, right);
+      var th = el("div", "ls-lg-tr th", null, table);
+      ["A", "B", "Y"].forEach(function (h) { el("div", "ls-lg-td", h, th); });
+      var rows = [[0, 0], [0, 1], [1, 0], [1, 1]].map(function (ab) {
+        var tr = el("div", "ls-lg-tr", null, table);
+        el("div", "ls-lg-td", String(ab[0]), tr); el("div", "ls-lg-td", String(ab[1]), tr);
+        el("div", "ls-lg-td y", p.show ? "" : String(F(ab[0], ab[1])), tr);
+        return tr;
+      });
+      var s = p.show ? p.show.slice() : [0, 0];
+      function render() {
+        sw.forEach(function (b, i) { b.textContent = String(s[i]); b.classList.toggle("on", !!s[i]); });
+        var y = F(s[0], s[1]);
+        lamp.classList.toggle("on", !!y && !p.show);
+        yv.textContent = p.show ? "？" : String(y);
+        rows.forEach(function (tr, i) { tr.classList.toggle("now", i === s[0] * 2 + s[1]); });
+        return y;
+      }
+      render();
+      if (p.show) return;
+      if (p.target == null) {
+        var list = [[0, 1], [1, 0], [1, 1], [0, 0]].map(function (ab, i) {
+          return [i ? 1200 : 800, function () { s = ab.slice(); render(); Sound.select(); }];
+        });
+        c.loop(function () { s = [0, 0]; render(); }, list, 600);
+        return;
+      }
+      c.target = function () { return sw[s[0] ? 1 : 0]; };
+      sw.forEach(function (b, i) {
+        b.classList.add("ls-target");
+        b.addEventListener("click", function () {
+          if (cur.ok) return;
+          s[i] = s[i] ? 0 : 1;
+          Sound.select();
+          if (render() === p.target) c.done();
+        });
+      });
+    },
+
+    /* ---------- IPA：キャッシュメモリ（ヒット・ミス） ---------- */
+    cache: function (c) {
+      var box = el("div", "ls-ch", null, c.stage);
+      c.layer = box;
+      function unit(pic, name, sub, x, y, cls) {
+        var u = el("div", "ls-unit " + (cls || ""), null, box);
+        el("div", "ls-unit-pic", pic, u);
+        el("div", "ls-unit-name", name, u);
+        if (sub) el("div", "ls-unit-sub", sub, u);
+        c.place(u, x, y);
+        return u;
+      }
+      var cpu = unit("🧠", "CPU", "", 12, 50);
+      var cache = unit("⚡", "キャッシュ", "はやい・ちいさい", 45, 50, "ls-ch-cache");
+      var mem = unit("📚", "しゅきおく", "おそい・おおきい", 82, 50, "ls-ch-mem");
+      var slots = el("div", "ls-ch-slots", null, cache);
+      var reqEl = el("div", "ls-ch-req", "", box);
+      c.place(reqEl, 12, 18);
+      var res = el("div", "ls-ch-res", "", box);
+      c.place(res, 50, 86);
+      var dot = el("div", "ls-flyer ls-ch-dot", "", box);
+      var held = [];
+      function showSlots() { slots.innerHTML = ""; held.forEach(function (k) { el("span", "ls-ch-slot", k, slots); }); }
+      var seq = ["A", "B", "A", "A", "C"];
+      var list = [], t;
+      seq.forEach(function (k, i) {
+        list.push([i ? 900 : 500, function () {
+          reqEl.textContent = "❓ " + k + " が ほしい";
+          var hit = held.indexOf(k) >= 0;
+          dot.textContent = k;
+          dot.style.transitionDuration = "0ms";
+          var a = c.posOf(cpu); c.place(dot, a.x, a.y - 14);
+          void dot.offsetWidth;
+          if (hit) {
+            dot.style.transitionDuration = "300ms";
+            var q = c.posOf(cache); c.place(dot, q.x, q.y - 14);
+            cache.classList.add("on"); mem.classList.remove("on");
+            c.after(320, function () { res.textContent = "⚡ ヒット！ はやい（10ns）"; res.className = "ls-ch-res hit"; Sound.select(); dot.style.transitionDuration = "300ms"; c.place(dot, a.x, a.y - 14); });
+          } else {
+            dot.style.transitionDuration = "900ms";
+            var m = c.posOf(mem); c.place(dot, m.x, m.y - 14);
+            mem.classList.add("on"); cache.classList.remove("on");
+            res.textContent = "🐢 ミス… しゅきおくまで いく（100ns）"; res.className = "ls-ch-res miss";
+            c.after(950, function () {
+              held.push(k); if (held.length > 2) held.shift(); showSlots();
+              dot.style.transitionDuration = "600ms"; c.place(dot, a.x, a.y - 14);
+            });
+          }
+        }]);
+        if (!(held.indexOf(k) >= 0)) list.push([800, function () {}]);
+      });
+      c.loop(function () { held = []; showSlots(); res.textContent = ""; res.className = "ls-ch-res"; reqEl.textContent = ""; cache.classList.remove("on"); mem.classList.remove("on"); var a = c.posOf(cpu); dot.style.transitionDuration = "0ms"; dot.textContent = ""; c.place(dot, a.x, a.y - 14); }, list, 1800);
+    },
+
+    /* ---------- IPA：かどうりつ（MTBF・MTTR） ----------
+     * target なし：MTBF 4000・MTTR 1000 の じかんの おびを 見せる／target：MTBF 900 で、＋－で MTTR を かえて その かどうりつに */
+    uptime: function (c, p) {
+      var box = el("div", "ls-up", null, c.stage);
+      c.layer = box;
+      var mtbf = p.target ? 900 : 4000, mttr = p.target ? 300 : 1000;
+      var band = el("div", "ls-up-band", null, box);
+      var info = el("div", "ls-up-info", null, box);
+      var lineB = el("div", "ls-up-line b", "", info);
+      var lineR = el("div", "ls-up-line r", "", info);
+      var res = el("div", "ls-up-res", "", box);
+      var ctrl = el("div", "ls-pf-count ls-up-ctrl", null, box);
+      function render() {
+        band.innerHTML = "";
+        for (var k = 0; k < 3; k++) {
+          var g = el("div", "ls-up-seg g", "🟢 うごく", band); g.style.flexGrow = mtbf;
+          var r = el("div", "ls-up-seg r", "🔧", band); r.style.flexGrow = mttr;
+        }
+        lineB.textContent = "🟢 MTBF（うごく じかん）＝ " + mtbf;
+        lineR.textContent = "🔧 MTTR（なおす じかん）＝ " + mttr;
+        var v = mtbf / (mtbf + mttr);
+        res.textContent = "かどうりつ ＝ " + mtbf + " ÷ （" + mtbf + " ＋ " + mttr + "） ＝ " + (Math.round(v * 100) / 100);
+        return v;
+      }
+      render();
+      if (!p.target) { ctrl.remove(); return; }
+      var minus = el("button", "ls-keybtn ls-pf-btn", "－", ctrl);
+      el("div", "ls-up-label", "🔧 MTTR", ctrl);
+      var plus = el("button", "ls-keybtn ls-pf-btn", "＋", ctrl);
+      minus.type = plus.type = "button";
+      var goal = el("div", "ls-bits-goal ls-goal-inline", "🎯 かどうりつ " + p.target, ctrl);
+      minus.classList.add("ls-target");
+      c.target = function () { return mtbf / (mtbf + mttr) < p.target ? minus : plus; };
+      function change(d) {
+        if (cur.ok) return;
+        mttr = Math.max(50, Math.min(900, mttr + d));
+        Sound.select();
+        if (Math.abs(render() - p.target) < 1e-9) { goal.classList.add("ok"); c.done(); }
+      }
+      minus.addEventListener("click", function () { change(-50); });
+      plus.addEventListener("click", function () { change(50); });
+    },
+
+    /* ---------- IPA：SQL（SELECT・FROM・WHERE） ----------
+     * see：FROM → WHERE → SELECT の じゅんに ひょうが しぼられる／target：ボタンで SELECT と WHERE を えらび、🎯 の けっかに */
+    sql: function (c, p) {
+      var box = el("div", "ls-sq", null, c.stage);
+      c.layer = box;
+      var HEAD = ["ばんごう", "なまえ", "クラス"];
+      var DATA = [[1, "たなか", "1年IT"], [2, "すずき", "2年IT"], [3, "さとう", "1年IT"], [4, "やまだ", "2年IT"]];
+      var q = el("div", "ls-sq-query", null, box);
+      var qSel = el("span", "ls-sq-kw", "", q), qFrom = el("span", "ls-sq-kw", "", q), qWhere = el("span", "ls-sq-kw", "", q);
+      var t = el("div", "ls-db ls-sq-table", null, box);
+      var cells = [HEAD].concat(DATA).map(function (row, r) {
+        var tr = el("div", "ls-db-row" + (r ? "" : " head"), null, t);
+        return row.map(function (v) { return el("div", "ls-db-cell", String(v), tr); });
+      });
+      var res = el("div", "ls-sq-res", "", box);
+      var state = { col: 1, cls: "1年IT" };
+      function apply(step) {
+        t.querySelectorAll(".ls-db-cell").forEach(function (d) { d.classList.remove("hl", "dim", "good"); });
+        if (step >= 1) t.classList.add("from"); else t.classList.remove("from");
+        if (step >= 2) DATA.forEach(function (row, i) { if (row[2] !== state.cls) cells[i + 1].forEach(function (d) { d.classList.add("dim"); }); });
+        if (step >= 3) cells.forEach(function (r, i) { if (i === 0 || DATA[i - 1][2] === state.cls) r[state.col].classList.add("good"); });
+        var out = DATA.filter(function (row) { return row[2] === state.cls; }).map(function (row) { return row[state.col]; });
+        res.textContent = step >= 3 ? "けっか：" + out.join("・") : "";
+        qSel.textContent = "SELECT " + HEAD[state.col];
+        qFrom.textContent = " FROM せいと";
+        qWhere.textContent = " WHERE クラス ＝ '" + state.cls + "'";
+        [qFrom, qWhere, qSel].forEach(function (k, i) { k.classList.toggle("on", step === i + 1); });
+        return out.join("・");
+      }
+      if (!p.target) {
+        c.loop(function () { apply(0); }, [[700, function () { apply(1); }], [1300, function () { apply(2); }], [1300, function () { apply(3); Sound.select(); }]], 2200);
+        return;
+      }
+      /* やってみる：2年IT の なまえ を だす */
+      var want = "すずき・やまだ";
+      box.classList.add("is-do");
+      var goal = el("div", "ls-sq-goal", "🎯 けっか：" + want, null);
+      box.insertBefore(goal, t);
+      var pad = el("div", "ls-sq-pad", null, box);
+      function group(label, opts, key) {
+        var g = el("div", "ls-sq-group", null, pad);
+        el("span", "ls-sq-glabel", label, g);
+        return opts.map(function (o) {
+          var b = el("button", "ls-sq-chip", o[0], g);
+          b.type = "button";
+          b.addEventListener("click", function () {
+            if (cur.ok) return;
+            state[key] = o[1];
+            g.querySelectorAll(".ls-sq-chip").forEach(function (x) { x.classList.toggle("on", x === b); });
+            Sound.select();
+            var now = apply(3);
+            showGoal(now);
+            if (now === want) { goal.classList.add("ok"); c.done(); }
+          });
+          if (state[key] === o[1]) b.classList.add("on");
+          return b;
+        });
+      }
+      var selBtns = group("SELECT", [["ばんごう", 0], ["なまえ", 1], ["クラス", 2]], "col");
+      var whBtns = group("WHERE クラス ＝", [["'1年IT'", "1年IT"], ["'2年IT'", "2年IT"]], "cls");
+      whBtns[1].classList.add("ls-target");
+      c.target = function () { return state.cls !== "2年IT" ? whBtns[1] : selBtns[1]; };
+      /* もくひょう と いまの けっかを ならべて くらべる */
+      function showGoal(now) { goal.textContent = "🎯 " + want + "　｜　いま：" + now; }
+      showGoal(apply(3));
+    },
+
+    /* ---------- IPA：トランザクション（COMMIT・ROLLBACK） ---------- */
+    tx: function (c, p) {
+      var box = el("div", "ls-tx", null, c.stage);
+      c.layer = box;
+      function acct(name, x) {
+        var a = el("div", "ls-tx-acct", null, box);
+        el("div", "ls-tx-name", "🏦 " + name, a);
+        var v = el("div", "ls-tx-val", "", a);
+        c.place(a, x, 42);
+        return v;
+      }
+      var A = acct("A さん", 22), B = acct("B さん", 78);
+      var steps = el("div", "ls-tx-steps", null, box);
+      var s1 = el("div", "ls-tx-step", "① A から 1,000円 ひく", steps);
+      var s2 = el("div", "ls-tx-step", p.mode === "fail" ? "⚡ エラー！" : "② B に 1,000円 たす", steps);
+      var s3 = el("div", "ls-tx-step", p.mode === "fail" ? "↩ ROLLBACK（もとに もどす）" : "✅ COMMIT（かくてい）", steps);
+      var money = el("div", "ls-flyer ls-tx-money", "💴", box);
+      function yen(v) { return v.toLocaleString("ja-JP") + "円"; }
+      function set(el2, v) { el2.textContent = yen(v); el2.classList.remove("ls-flash"); void el2.offsetWidth; el2.classList.add("ls-flash"); }
+      var list = [
+        [600, function () { s1.classList.add("on"); set(A, 4000); money.style.transitionDuration = "0ms"; c.place(money, 22, 26); money.style.opacity = 1; void money.offsetWidth; money.style.transitionDuration = "900ms"; c.place(money, p.mode === "fail" ? 50 : 78, 26); Sound.select(); }]
+      ];
+      if (p.mode === "fail") {
+        list.push([1100, function () { s2.classList.add("on", "bad"); c.stage.classList.remove("ls-shake"); void c.stage.offsetWidth; c.stage.classList.add("ls-shake"); Sound.soft(); }]);
+        list.push([1100, function () { s3.classList.add("on"); money.style.transitionDuration = "800ms"; c.place(money, 22, 26); c.after(800, function () { set(A, 5000); money.style.opacity = 0; }); }]);
+      } else {
+        list.push([1000, function () { s2.classList.add("on"); set(B, 3000); money.style.opacity = 0; Sound.select(); }]);
+        list.push([900, function () { s3.classList.add("on"); Sound.heal(); }]);
+      }
+      c.loop(function () {
+        A.textContent = yen(5000); B.textContent = yen(2000);
+        [s1, s2, s3].forEach(function (x) { x.classList.remove("on", "bad"); });
+        money.style.opacity = 0;
+      }, list, 2200);
+    },
+
+    /* ---------- IPA：あんごう（共通鍵・公開鍵） ----------
+     * mode "common"・"public"：てがみに かぎを かけて おくり、あける ところを 見せる／"pick"：どの かぎで かけるか えらぶ */
+    crypto: function (c, p) {
+      var box = el("div", "ls-cr", null, c.stage);
+      c.layer = box;
+      function person(name, x) {
+        var d = el("div", "ls-cr-person", null, box);
+        el("div", "ls-cr-face", name === "A" ? "🧑" : "👩", d);
+        el("div", "ls-cr-name", name + " さん", d);
+        c.place(d, x, 30);
+        return d;
+      }
+      person("A", 12); person("B", 88);
+      var letter = el("div", "ls-flyer ls-cr-letter", "📄", box);
+      var keyA = el("div", "ls-cr-key", "", box), keyB = el("div", "ls-cr-key", "", box);
+      c.place(keyA, 12, 52); c.place(keyB, 88, 52);
+      var msg = el("div", "ls-cr-msg", "", box);
+      c.place(msg, 50, 84);
+      var thief = el("div", "ls-cr-thief", "🦹", box);
+      c.place(thief, 50, 58);
+      function reset() { letter.textContent = "📄"; letter.style.transitionDuration = "0ms"; c.place(letter, 25, 30); msg.textContent = ""; thief.classList.remove("on"); }
+      reset();
+      if (p.mode === "common") {
+        keyA.textContent = "🔑 おなじ かぎ"; keyB.textContent = "🔑 おなじ かぎ";
+        c.loop(reset, [
+          [700, function () { letter.textContent = "🔒"; msg.textContent = "A：🔑 で かぎを かける"; Sound.select(); }],
+          [900, function () { letter.style.transitionDuration = "1200ms"; c.place(letter, 75, 30); thief.classList.add("on"); msg.textContent = "とちゅうで みられても よめない"; }],
+          [1400, function () { letter.textContent = "📄"; msg.textContent = "B：おなじ 🔑 で あける"; Sound.heal(); }]
+        ], 1800);
+        return;
+      }
+      keyA.textContent = ""; keyB.innerHTML = "";
+      var pub = el("div", "ls-cr-k pub", "🔓 B の 公開鍵", keyB), sec = el("div", "ls-cr-k sec", "🗝️ B の 秘密鍵", keyB);
+      if (p.mode === "public") {
+        var copy = el("div", "ls-flyer ls-cr-k pub", "🔓 B の 公開鍵", box);
+        c.loop(function () { reset(); copy.style.transitionDuration = "0ms"; c.place(copy, 88, 52); copy.style.opacity = 0; }, [
+          [600, function () { copy.style.opacity = 1; copy.style.transitionDuration = "1000ms"; c.place(copy, 12, 52); msg.textContent = "B：公開鍵を みんなに くばる（見せて いい）"; }],
+          [1400, function () { letter.textContent = "🔒"; msg.textContent = "A：B の 公開鍵で かぎを かける"; Sound.select(); }],
+          [1000, function () { letter.style.transitionDuration = "1200ms"; c.place(letter, 75, 30); thief.classList.add("on"); msg.textContent = "公開鍵では あけられない"; }],
+          [1400, function () { letter.textContent = "📄"; sec.classList.add("on"); msg.textContent = "B：じぶんの 秘密鍵で あける"; Sound.heal(); c.after(900, function () { sec.classList.remove("on"); }); }]
+        ], 1800);
+        return;
+      }
+      /* えらぶ：B さんに おくる てがみに かける かぎ */
+      var ask = el("div", "ls-pc-ask ls-cr-ask", null, box);
+      el("div", "ls-pc-ask-q", "❓ A さんは どの かぎで かける？", ask);
+      var row = el("div", "ls-pc-ask-row", null, ask);
+      var opts = [["🔓 B の 公開鍵", true], ["🗝️ B の 秘密鍵", false], ["🗝️ A の 秘密鍵", false]];
+      var btns = opts.map(function (o) {
+        var b = el("button", "ls-pc-choice", o[0], row);
+        b.type = "button";
+        b.addEventListener("click", function () {
+          if (cur.ok) return;
+          if (!o[1]) { b.disabled = true; b.classList.add("wrong"); c.miss(btns[0]); return; }
+          ask.remove();
+          letter.textContent = "🔒";
+          msg.textContent = "B の 公開鍵で かけた ➡ B だけが あけられる";
+          letter.style.transitionDuration = "1000ms";
+          c.place(letter, 75, 30);
+          c.after(1000, function () { letter.textContent = "📄"; sec.classList.add("on"); c.done(); });
+        });
+        return b;
+      });
+      c.target = btns[0];
     },
 
     /* マウスを うごかす ➡ やじるしが うごく */
