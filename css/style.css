@@ -233,6 +233,8 @@ input[type="text"]:focus, select:focus { border-color: var(--key); outline: none
 .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .menu-btn { font-size: 16px; padding: 16px 12px; margin: 0; }
 .menu-icon { display: block; font-size: 26px; margin-bottom: 6px; }
+/* 絵文字の かわりの ドット絵アイコン（js/pixelicons.js） */
+.px-icon { display: block; margin: 0 auto; }
 .menu-btn.locked { opacity: .55; }
 .menu-lock { display: block; font-size: 10px; color: #9a9ac0; margin-top: 4px; }
 .badge {
