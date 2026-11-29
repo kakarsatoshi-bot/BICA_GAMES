@@ -84,6 +84,8 @@ var Lesson = (function () {
       el: el,
       live: function () { return cur && cur.token === token; },
       after: function (ms, fn) {
+        /* 「はじめる」を おすまでは うごかさない（あんないを 読んでから はじまるように）。おしたら まとめて うごかす */
+        if (cur.gated) { cur.pending.push([ms, fn]); return null; }
         var id = setTimeout(function () { if (c.live()) fn(); }, ms);
         cur.timers.push(id);
         return id;
@@ -104,7 +106,7 @@ var Lesson = (function () {
         c.after(250, run);
       },
       onKey: function (fn) {
-        var h = function (e) { if (c.live()) fn(e); };
+        var h = function (e) { if (c.live() && !cur.gated) fn(e); };
         document.addEventListener("keydown", h, true);
         cur.keys.push(h);
       },
@@ -965,7 +967,7 @@ var Lesson = (function () {
       input.autocomplete = "off";
       input.setAttribute("aria-label", "B2");
       c.target = S.cell("B2");
-      setTimeout(function () { try { input.focus(); } catch (e) {} }, 80);
+      c.after(80, function () { try { input.focus(); } catch (e) {} });
       S.cell("B2").addEventListener("click", function () { input.focus(); });
       input.addEventListener("input", function () { S.fx.textContent = input.value; });
       /* ゆびの人のために、↵ の ボタンも おせるように */
@@ -1272,11 +1274,9 @@ var Lesson = (function () {
     if (!cur || cur.ok) return;
     cur.ok = true;
     Sound.correct();
-    renderMode("ok");
+    renderBand("ok");
     var stage = document.getElementById("lesson-stage");
     stage.classList.add("ls-done");
-    var turn = stage.querySelector(".ls-turn");
-    if (turn) turn.remove();
     var ok = el("div", "ls-ok", "⭕", stage);
     ok.setAttribute("aria-label", "できた");
     if (typeof Juice !== "undefined") Juice.sparkle(stage, { n: 14 });
@@ -1297,22 +1297,63 @@ var Lesson = (function () {
   }
 
   var KIND_ICON = { see: "👀", "do": "✋", quiz: "❓" };
-  /* ぶたいの上の帯：いまは 見るだけ か、じぶんが さわる番 か を、色と 絵で はっきり 分ける */
-  var MODE = {
-    see:  ["👀", "おてほん", "みてね"],
+  /* ぶたいの上の帯（2だん）：上の だん ＝ この しょうで できるように なること（chap.goal）、
+   * 下の だん ＝ いま なにを する ときか。じゅんばんに 知らせる：
+   *   あんない（ぶたいは くらく ぼかす）「まずは おてほんです。」→ はじめる を おす
+   *   → おてほん「みて わかったら ▶ を クリック」→ ▶
+   *   → あんない「つぎは じっせんです。やってみてください。」→ はじめる を おす → じっせん
+   * phase: "gate"（あんない）／"run"（うごいている）／"ok"（できた）／"clear" */
+  function stepIntro(step) {
+    var steps = cur.chap.steps, before = steps.slice(0, cur.idx);
+    var seen = function (k) { return before.some(function (s) { return s.kind === k; }); };
+    if (step.intro) return step.intro;
+    if (step.kind === "see") {
+      if (step.scene === "pic") return "まとめです。たしかめましょう。";
+      return seen("see") ? "つぎの おてほんです。" : "まずは おてほんです。";
+    }
+    if (step.kind === "do") return "つぎは じっせんです。やってみてください。";
+    return seen("quiz") ? "もう1もん クイズです。" : "さいごに クイズです。こたえを えらんでください。";
+  }
+  var BAND_RUN = {
+    see:  ["👀", "おてほん", "みて わかったら ▶ を クリック"],
     "do": ["✋", "きみの ばん！", "やってみよう"],
-    quiz: ["❓", "クイズ", "えらんでね"],
+    quiz: ["❓", "クイズ", "こたえを えらんでね"],
     ok:   ["⭕", "できた！", "▶ で つぎへ"],
     clear: ["🎉", "クリア！", ""]
   };
-  function renderMode(kind) {
+  var GATE_ICON = { see: "👀", "do": "✋", quiz: "❓" };
+  function renderBand(phase) {
     var bar = document.getElementById("lesson-mode");
-    var m = MODE[kind];
-    bar.className = "lesson-mode ls-mode-" + kind;
+    var step = cur ? cur.chap.steps[cur.idx] : null;
+    var kind = phase === "gate" || phase === "run" ? step.kind : phase;
+    bar.className = "lesson-mode ls-mode-" + kind + (phase === "gate" ? " is-gate" : "");
     bar.innerHTML = "";
+    var chap = cur ? cur.chap : null;
+    var m = phase === "gate" ? [GATE_ICON[kind], stepIntro(step), ""] : BAND_RUN[kind];
     el("span", "ls-mode-icon", m[0], bar);
-    el("span", "ls-mode-main", m[1], bar);
-    if (m[2]) el("span", "ls-mode-sub", m[2], bar);
+    var txt = el("span", "ls-mode-lines", null, bar);
+    if (chap && chap.goal) el("span", "ls-mode-goal", chap.goal, txt);
+    var line = el("span", "ls-mode-line", null, txt);
+    el("span", "ls-mode-main", m[1], line);
+    if (m[2]) el("span", "ls-mode-sub", m[2], line);
+  }
+  /* 「はじめる」：くらく していた ぶたいを もどし、まっていた うごきを はじめる */
+  function openGate() {
+    if (!cur || !cur.gated) return;
+    var step = cur.chap.steps[cur.idx];
+    cur.gated = false;
+    var stage = document.getElementById("lesson-stage");
+    stage.classList.remove("ls-gated");
+    var g = stage.querySelector(".ls-gate");
+    if (g) g.remove();
+    document.getElementById("lesson-choices").classList.remove("is-gated");
+    renderBand("run");
+    if (step.kind === "do") Sound.heal(); else Sound.select();
+    var list = cur.pending;
+    cur.pending = [];
+    list.forEach(function (p) { cur.ctx.after(p[0], p[1]); });
+    if (step.kind === "do" && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (voiceOn()) sayStep(step);
   }
   function renderStep() {
     clearStep();
@@ -1320,9 +1361,11 @@ var Lesson = (function () {
     cur.ok = step.kind === "see";
     var stage = document.getElementById("lesson-stage");
     stage.innerHTML = "";
-    stage.className = "lesson-stage ls-kind-" + step.kind;
+    stage.className = "lesson-stage ls-kind-" + step.kind + " ls-gated";
+    cur.gated = true;
+    cur.pending = [];
     renderDots();
-    renderMode(step.kind);
+    renderBand("gate");
     var cap = document.getElementById("lesson-cap");
     cap.className = "lesson-cap ls-cap-" + step.kind;
     cap.innerHTML = "";
@@ -1342,21 +1385,23 @@ var Lesson = (function () {
     if (step.kind === "do" && document.activeElement && document.activeElement.blur) document.activeElement.blur();
 
     var c = makeCtx(stage, step);
+    cur.ctx = c;
     var scene = SCENES[step.scene] || SCENES.pic;
     scene(c, step);
-    if (step.kind === "quiz") renderChoices(c, step, choices);
+    if (step.kind === "quiz") { renderChoices(c, step, choices); choices.classList.add("is-gated"); }
+    /* あんない：ぶたいを くらく ぼかして、まんなかに「はじめる」ボタン（ぶたいの どこを おしても はじまる） */
+    var gate = el("button", "ls-gate", null, stage);
+    gate.type = "button";
+    el("span", "ls-gate-icon", GATE_ICON[step.kind], gate);
+    el("span", "ls-gate-label", step.kind === "do" ? "やってみる" : step.kind === "quiz" ? "こたえる" : "はじめる", gate);
+    gate.onclick = function (e) { e.stopPropagation(); openGate(); };
+    try { gate.focus({ preventScroll: true }); } catch (e) {}
     if (step.kind === "do") {
-      /* 「きみの ばん！」を ぶたいの まんなかに 大きく出して、見る番から さわる番に かわったことを 知らせる */
-      var turn = el("div", "ls-turn", null, stage);
-      el("span", "ls-turn-icon", "✋", turn);
-      el("span", "ls-turn-text", "きみの ばん！", turn);
-      Sound.heal();
-      c.after(1300, function () { turn.remove(); });
       /* しばらく できなかったら、👆 が おてほんを 見せる（くりかえし） */
       var idle = function () { if (!cur.ok) { c.hint(); c.after(7000, idle); } };
       c.after(6000, idle);
     }
-    if (voiceOn()) sayStep(step);
+    if (voiceOn()) speak((cur.chap.goal || "") + " " + stepIntro(step));
   }
 
   function renderChoices(c, step, box) {
@@ -1387,6 +1432,8 @@ var Lesson = (function () {
 
   function go(delta) {
     if (!cur) return;
+    /* あんないの ときの ▶ は「はじめる」と おなじ */
+    if (delta > 0 && cur.gated) { openGate(); return; }
     stopSpeak();
     if (delta > 0 && !cur.ok) return;
     var n = cur.idx + delta;
@@ -1416,7 +1463,7 @@ var Lesson = (function () {
     var stage = document.getElementById("lesson-stage");
     stage.innerHTML = "";
     stage.className = "lesson-stage ls-kind-clear";
-    renderMode("clear");
+    renderBand("clear");
     document.getElementById("lesson-dots").querySelectorAll(".ls-dot").forEach(function (d) { d.classList.add("past"); d.classList.remove("now"); });
     var box = el("div", "ls-clear", null, stage);
     el("div", "ls-clear-stamp", chap.icon, box);
@@ -1556,7 +1603,7 @@ var Lesson = (function () {
       save.lessonVoice = !save.lessonVoice;
       persist();
       renderVoiceBtn();
-      if (save.lessonVoice && cur) sayStep(cur.chap.steps[cur.idx]);
+      if (save.lessonVoice && cur) { if (cur.gated) speak((cur.chap.goal || "") + " " + stepIntro(cur.chap.steps[cur.idx])); else sayStep(cur.chap.steps[cur.idx]); }
       else stopSpeak();
     };
     /* ひとことを おすと、もういちど よむ */
