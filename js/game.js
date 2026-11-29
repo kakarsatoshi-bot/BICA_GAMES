@@ -326,14 +326,14 @@ function avatarCode() {
   if (!save || !save.avatar) return "";
   var a = save.avatar, w = drawMyAvatarWeapon(), sets = completedSets();
   return [a.hair, a.hairColor, a.skin, a.eyes, save.job, w ? w.key : "-",
-    save.jobStyle[save.job] && jobLevel(save.job) >= JOB_LV_STYLE ? 1 : 0, sets.length ? sets[0].key : "-"].join(".");
+    save.jobStyle[save.job] && jobLevel(save.job) >= JOB_LV_STYLE ? 1 : 0, sets.length ? sets[0].key : "-", avatarGender(a)].join(".");
 }
 /* avatarCode() の文字列から、ランキングの アバターを描く（知らない key は ふつうの見た目になる） */
 function drawAvatarCode(canvas, code, scale) {
   var p = String(code || "").split(".");
   if (p.length < 5) return false;
   var w = p[5] && p[5] !== "-" ? itemDef(p[5]) : null;
-  drawAvatar(canvas, { hair: p[0], hairColor: p[1], skin: p[2], eyes: p[3] }, p[4], scale, p[6] === "1", w);
+  drawAvatar(canvas, { hair: p[0], hairColor: p[1], skin: p[2], eyes: p[3], gender: p[8] }, p[4], scale, p[6] === "1", w);   // p[8]（すがた）は v3.13〜。無ければ 髪型から 決める
   var st = p[7] && p[7] !== "-" ? setDef(p[7]) : null;
   canvas.classList.toggle("set-glow", !!st);
   if (st) canvas.style.setProperty("--glow", st.glow);

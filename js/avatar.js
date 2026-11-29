@@ -1,53 +1,22 @@
 /* =========================================================
  * STUDY QUEST アバター と ITの しょくぎょう
- * アバターは 16×20 のドット絵を、体 → 職業の服 → 目 → 髪 → かぶりもの の順に重ねて描く。
- * 文字マップ: B=りんかく S=はだ s=はだのかげ W=白 K=ひとみ H=髪 h=髪のかげ
- *             O=服 o=服のかげ A=服のアクセント P=ズボン X=くつ G/g=ヘッドホン L=メガネ .=透明
+ * アバターは 32×48 の ドット絵（3頭身・アニメ調）。絵は 下の paintAvatar が 形を 置いて 描く（文字マップは 使わない）。
+ * えらべる もの：すがた（女の子・男の子）・かみがた・かみの いろ・はだの いろ・め。服と かぶりものは しょくぎょうで 決まる。
  * ⚠️ AVATAR_PARTS と JOBS の key は、生徒のセーブに保存される。変えない・消さない（足すのはよい）。
  * ========================================================= */
 
-var AVATAR_W = 16, AVATAR_H = 20;
-
-var AVATAR_BODY = [
-  "................",
-  "................",
-  "................",
-  ".....BBBBBB.....",
-  "....BSSSSSSB....",
-  "...BSSSSSSSSB...",
-  "...BSSSSSSSSB...",
-  "...BSSSSSSSSB...",
-  "...BSSSSSSSSB...",
-  "...BsSSSSSSsB...",
-  "....BSSssSSB....",
-  ".....BBSSBB.....",
-  "....BSSSSSSB....",
-  "...BSSSSSSSSB...",
-  "..BSBSSSSSSBSB..",
-  "..BSBSSSSSSBSB..",
-  "..BBBSSSSSSBBB..",
-  "....BSSSSSSB....",
-  "....BSSBBSSB....",
-  "....XXX..XXX...."
-];
-
 /* えらべるパーツ（label は画面に出す名前） */
 var AVATAR_PARTS = {
+  gender: [
+    { key: "girl", label: "おんなのこ" },
+    { key: "boy", label: "おとこのこ" }
+  ],
   hair: [
-    { key: "short", label: "ショート", rows: {
-      2: ".....BBBBBB.....", 3: "....BHHHHHHB....", 4: "...BHHHHHHHHB...", 5: "...BHHhHHhHHB...", 6: "...BH......HB..." } },
-    { key: "long", label: "ロング", rows: {
-      2: ".....BBBBBB.....", 3: "....BHHHHHHB....", 4: "...BHHHHHHHHB...", 5: "..BHHHhHHhHHHB..", 6: "..BHH......HHB..",
-      7: "..BH........HB..", 8: "..BH........HB..", 9: "..BH........HB..", 10: "..BHB......BHB..", 11: "..BHB......BHB..", 12: "...B........B..." } },
-    { key: "spiky", label: "ツンツン", rows: {
-      0: "....B..B..B.....", 1: "...BHBBHBBHB....", 2: "...BHHHHHHHHB...", 3: "...BHHHHHHHHHB..", 4: "..BHHHHHHHHHHB..",
-      5: "...BHhHHhHHhB...", 6: "...BH......HB..." } },
-    { key: "pony", label: "ポニーテール", rows: {
-      2: ".....BBBBBB.....", 3: "....BHHHHHHBB...", 4: "...BHHHHHHHHHB..", 5: "...BHHhHHHHHBHB.", 6: "...BH......HBHB.",
-      7: "............BHB.", 8: "............BHB.", 9: ".............B.." } },
-    { key: "bun", label: "おだんご", rows: {
-      0: "......BBBB......", 1: ".....BHHHHB.....", 2: ".....BBBBBB.....", 3: "....BHHHHHHB....", 4: "...BHHHHHHHHB...",
-      5: "...BHhHHHHhHB...", 6: "...BH......HB..." } }
+    { key: "short", label: "ショート" },
+    { key: "long", label: "ロング" },
+    { key: "spiky", label: "ツンツン" },
+    { key: "pony", label: "ポニーテール" },
+    { key: "bun", label: "おだんご" }
   ],
   hairColor: [
     { key: "black", label: "くろ", colors: ["#34344a", "#1c1c2c"] },
@@ -66,53 +35,22 @@ var AVATAR_PARTS = {
     { key: "dark", label: "こい", colors: ["#8c5c3a", "#60391f"] }
   ],
   eyes: [
-    { key: "normal", label: "ぱっちり", rows: { 7: "...B.WK..WK.B..." } },
-    { key: "dot", label: "てんてん", rows: { 7: "...B..K..K..B..." } },
-    { key: "smile", label: "にっこり", rows: { 6: "...B.K.K.K.KB...", 7: "...B........B..." } },
-    { key: "glasses", label: "メガネ", rows: { 6: "....LLL..LLL....", 7: "....LWKLLWKL...." } }
+    { key: "normal", label: "ぱっちり" },
+    { key: "dot", label: "てんてん" },
+    { key: "smile", label: "にっこり" },
+    { key: "glasses", label: "メガネ" }
   ]
 };
 var AVATAR_PART_ORDER = [
-  ["hair", "かみがた"], ["hairColor", "かみの いろ"], ["skin", "はだの いろ"], ["eyes", "め"]
+  ["gender", "すがた"], ["hair", "かみがた"], ["hairColor", "かみの いろ"], ["skin", "はだの いろ"], ["eyes", "め"]
 ];
 
-/* 服とかぶりものの形（しょくぎょうで使い回す） */
-var OUTFIT_HOODIE = {
-      12: "....BOOAAOOB....", 13: "...BOOOAAOOOB...", 14: "..BOBOOOOOOBOB..", 15: "..BSBOOOOOOBSB..",
-      16: "..BBBoOOOOoBBB..", 17: "....BPPPPPPB....", 18: "....BPPBBPPB...."
-    };
-var OUTFIT_JACKET = {
-      12: "....BOOOOOOB....", 13: "...BOOOOOAOOB...", 14: "..BOBOOOOAAOBOB.", 15: "..BSBOOOOOOBSB..",
-      16: "..BBBoOOOOoBBB..", 17: "....BPPPPPPB....", 18: "....BPPBBPPB...."
-    };
-var OUTFIT_VEST = {
-      12: "....BAOOOOAB....", 13: "...BAAOOOOAAB...", 14: "..BOBAAOOAABOB..", 15: "..BSBAAOOAABSB..",
-      16: "..BBBAAOOAABBB..", 17: "....BPPPPPPB....", 18: "....BPPBBPPB...."
-    };
-var OUTFIT_COAT = {
-      12: "....BOOooOOB....", 13: "...BOOOooOAOB...", 14: "..BOBOOooOOBOB..", 15: "..BSBOOooOOBSB..",
-      16: "..BOBOOooOOBOB..", 17: "....BOOPPOOB....", 18: "....BPPBBPPB...."
-    };
-var OUTFIT_SUIT = {
-      12: "....BOOWWOOB....", 13: "...BOOOAAOOOB...", 14: "..BOBOOOAOOBOB..", 15: "..BSBOOOAOOBSB..",
-      16: "..BBBOOOOOOBBB..", 17: "....BPPPPPPB....", 18: "....BPPBBPPB...."
-    };
-var OUTFIT_CAPE = {
-      11: "...BAABSSBAAB...", 12: "..BOOBWWWWBOOB..", 13: "..BOOBWAAWBOOB..", 14: "..BOOBWWWWBOOB..",
-      15: "..BOOSWWWWSOOB..", 16: "..BOOBWWWWBOOB..", 17: "..BoOBPPPPBOoB..", 18: "..BBBBPBBPBBBB.."
-    };
-var OUTFIT_STRIPE = {
-      12: "....BOOOOOOB....", 13: "...BOAAAAAAOB...", 14: "..BOBOOOOOOBOB..", 15: "..BSBAAAAAABSB..",
-      16: "..BBBOOOOOOBBB..", 17: "....BPPPPPPB....", 18: "....BPPBBPPB...."
-    };
-var HEADGEAR_PHONES = {
-      1: ".....GGGGGG.....", 2: "....G......G....", 3: "...G........G...", 4: "...G........G...",
-      5: "..GGg......gGG..", 6: "..GGg......gGG..", 7: "..GG........GG.."
-    };
-var HEADGEAR_HEADSET = {
-      1: ".....GGGGGG.....", 2: "....G......G....", 3: "...G........G...", 4: "...G........G...",
-      5: "..GGg......gGG..", 6: "..GGg......gGG..", 7: "..GG........GG..", 8: "..G.............", 9: "..GGg..........."
-    };
+/* 服と かぶりものの 種類（絵は paintAvatar が 描く）。
+ * 服：hoodie（パーカー）/ jacket（上着）/ vest（ベスト）/ coat（長い 白衣）/ suit（スーツと ネクタイ）/ cape（マント）/ stripe（しまの シャツ）
+ * かぶりもの：phones（ヘッドホン）/ headset（マイクつき）/ beret（ベレー帽）/ cap（つばの ある 帽子）/ visor（目の バイザー）/ hood（フード）/ crown（おうかん） */
+var OUTFIT_HOODIE = "hoodie", OUTFIT_JACKET = "jacket", OUTFIT_VEST = "vest", OUTFIT_COAT = "coat",
+    OUTFIT_SUIT = "suit", OUTFIT_CAPE = "cape", OUTFIT_STRIPE = "stripe";
+var HEADGEAR_PHONES = "phones", HEADGEAR_HEADSET = "headset";
 
 /* ---------- ITの しょくぎょう ----------
  * 特ちょう（perks）は、ボスを倒すのに必要な正解の数を変えない（正解の数＝勉強の量を守る）。
@@ -127,7 +65,7 @@ var HEADGEAR_HEADSET = {
  *   bossXp      ボスに正解したときの EXP に上のせ
  * fields は、その しょくぎょうの「とくい分野」（IPA 基本情報の問題の field）。とくい分野の問題は EXP が ふえ、「しれん」でも出す。
  * mosSubjects は、MOS の とくいな科目（"excel" / "word"）。bestFor は「むいている ばしょ」（解説カードに出す）。
- * headColors は、かぶりもの（G・g）の色。無ければ ヘッドホンの色。 */
+ * headColors は、かぶりものの 色（[本体, アクセント]）。無ければ ヘッドホンの色。 */
 var JOBS = [
   /* ===== Lv 1 ===== */
   {
@@ -191,7 +129,7 @@ var JOBS = [
     key: "web", name: "Webデザイナー", level: 10,
     colors: ["#3ab8a8", "#24857a", "#f078a8", "#3a3a5a"],
     outfit: OUTFIT_STRIPE,
-    headgear: { 1: ".....GGGGGG.....", 2: "....GGGGGGGGG...", 3: "...GGgGGGGGGGG.." },
+    headgear: "beret",
     headColors: ["#d04a6a", "#a02a4a"],
     perks: { shiny: 2 },
     perkName: "いろの センス",
@@ -207,7 +145,7 @@ var JOBS = [
     key: "tester", name: "テストエンジニア", level: 10,
     colors: ["#f2f4f8", "#c8ccd8", "#4cb050", "#3a3a5a"],
     outfit: OUTFIT_VEST,
-    headgear: { 2: "....BBBBBBB.....", 3: "...BGGGGGGGB....", 4: "...BGGGGGGGGGG.." },
+    headgear: "cap",
     headColors: ["#4cb050", "#2c7c34"],
     perks: { gaugeOnMiss: 6 },
     perkName: "バグは たからもの",
@@ -295,7 +233,7 @@ var JOBS = [
     key: "ai", name: "AIエンジニア", level: 30,
     colors: ["#46466e", "#2e2e4c", "#4ae0e0", "#22223a"],
     outfit: OUTFIT_HOODIE,
-    headgear: { 6: "...B........B...", 7: "...BggggggggB..." },
+    headgear: "visor",
     headColors: ["#2a2a3a", "#4ae0e0"],
     perks: { specialMul: 0.15 },
     perkName: "がくしゅうの せいか",
@@ -341,10 +279,7 @@ var JOBS = [
     key: "whitehacker", name: "ホワイトハッカー", level: 50,
     colors: ["#e8ecf4", "#b0b8c8", "#141423", "#2a2a40"],
     outfit: OUTFIT_HOODIE,
-    headgear: {
-      2: "....GGGGGGGG....", 3: "...GGGGGGGGGG...", 4: "..GGG......GGG..", 5: "..GG........GG..",
-      6: "..GG........GG..", 7: "..GG........GG..", 8: "..gG........Gg..", 9: "...gG......Gg...", 10: "....gg....gg...."
-    },
+    headgear: "hood",
     headColors: ["#e8ecf4", "#b0b8c8"],
     perks: { crit: 0.04, heartGuard: 1 },
     perkName: "こうげきを しる まもり",
@@ -392,7 +327,7 @@ var JOBS = [
     key: "cto", name: "CTO", level: 80,
     colors: ["#c8ccd8", "#8c92a4", "#4ae0e0", "#2a2a40"],
     outfit: OUTFIT_CAPE,
-    headgear: { 0: "....g.g..g.g....", 1: "....gggggggg...." },
+    headgear: "crown",
     headColors: ["#f0c040", "#f0c040"],
     perks: { startGauge: 20, crit: 0.04, gaugeCombo: 8 },
     perkName: "ぎじゅつの かじとり",
@@ -444,102 +379,191 @@ function avatarAltColor(hex) {
   return "#" + f(0) + f(8) + f(4);
 }
 
-/* アバターを 高解像度（32×40）で 描く（v3.9〜）。モンスター・背景の ドットの こまかさに 合わせる。
- * 16×20 の 絵（体・服・髪・かぶりもの・ぶきを 重ねた grid）は そのまま 使い、
- *   1. ななめの 線を なめらかに しながら 2倍に する（となりの 色を 見て 角を うめる）
- *   2. 太い 黒の りんかく（B）は、外がわを けずって 1ドットの 輪郭線に、内がわの 線は 細い かげの 線に する
- *   3. 左上から 光が 当たる ように、ふちに ひかりと かげを つける
- * 表示の 大きさは まえと 同じ（16×scale × 20×scale）。戦闘画面の アバターだけは CSS が 高さを 決める。 */
+/* ---------- アバターを 描く（v3.13〜：3頭身・アニメ調） ----------
+ * 32×48 の ドット絵。モンスターと 同じ 描き方（js/pixelart.js：形を 置くと 立体の かげが つく）で、
+ * うしろ髪 → マント・フード → 足 → 体・うで → 服の もよう → 顔 → 目・口 → まえ髪 → かぶりもの → ぶき の 順に 重ねる。
+ *   avatar: { gender, hair, hairColor, skin, eyes }   jobKey: しょくぎょう（服・かぶりもの・色）
+ *   alt: いろちがいの服   weapon: 手に 持たせる ぶき（js/items.js の そうび。無ければ 持たない）
+ * 表示の 大きさは 幅 15×scale、高さ 22.5×scale ピクセル（戦闘画面の アバターだけは CSS が 高さを 決める）。 */
+var AVATAR_W = 32, AVATAR_H = 48;
 var avatarBuf = null;
-function drawAvatarHD(canvas, grid, col, scale) {
-  var P = PixelArt, W = AVATAR_W, H = AVATAR_H, W2 = W * 2, H2 = H * 2, x, y, i;
-  if (!avatarBuf) avatarBuf = new P.Buf(W2, H2);
-  var b = avatarBuf;
-  b.clear();
-  function k(xx, yy) { return xx < 0 || yy < 0 || xx >= W || yy >= H ? "." : grid[yy][xx]; }
-  function isT(ch) { return !col[ch]; }
-  /* 1. 2倍（角を うめる） */
-  var big = new Array(W2 * H2);
-  for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
-    var E = k(x, y), U = k(x, y - 1), L = k(x - 1, y), R = k(x + 1, y), D = k(x, y + 1), e = [E, E, E, E];
-    if (U !== D && L !== R) { if (L === U) e[0] = L; if (U === R) e[1] = R; if (L === D) e[2] = L; if (D === R) e[3] = R; }
-    big[(2 * y) * W2 + 2 * x] = e[0]; big[(2 * y) * W2 + 2 * x + 1] = e[1];
-    big[(2 * y + 1) * W2 + 2 * x] = e[2]; big[(2 * y + 1) * W2 + 2 * x + 1] = e[3];
+
+/* むかしの セーブ・ランキングには「すがた」が 無い。髪型から 決める（あとで 自分で 変えられる） */
+function avatarGender(avatar) {
+  if (avatar.gender === "girl" || avatar.gender === "boy") return avatar.gender;
+  return avatar.hair === "long" || avatar.hair === "pony" || avatar.hair === "bun" ? "girl" : "boy";
+}
+
+function paintAvatar(b, avatar, job, alt, weapon) {
+  var P = PixelArt, ramp = P.ramp, mix = P.mix, W = AVATAR_W, DARK = P.DARK;
+  var girl = avatarGender(avatar) === "girl";
+  var skinC = avatarPart("skin", avatar.skin).colors, hairC = avatarPart("hairColor", avatar.hairColor).colors;
+  var hairKey = avatarPart("hair", avatar.hair).key, eyeKey = avatarPart("eyes", avatar.eyes).key;
+  function jc(i) { return alt && i < 3 ? avatarAltColor(job.colors[i]) : job.colors[i]; }
+  var O = jc(0), o = jc(1), A = jc(2), PC = job.colors[3];
+  var G = job.headColors ? job.headColors[0] : "#2a2a3a", g = job.headColors ? job.headColors[1] : "#e05252";
+  var skin = ramp(skinC[0], mix(skinC[1], "#5a2a3a", 0.35), "#fff6ea");
+  var hair = ramp(hairC[0], mix(hairC[1], "#1b1238", 0.45), "#fff3c4");
+  var cloth = ramp(O), clothD = ramp(o), pants = ramp(PC), white = ramp("#f4f4fa", "#5a5a8a", "#ffffff");
+  var outfit = job.outfit, gear = job.headgear, x, y, i;
+  function over(xx, yy, c) { xx = Math.floor(xx); yy = Math.floor(yy); if (xx >= 0 && yy >= 0 && xx < W && yy < AVATAR_H && b.px[yy * W + xx]) b.px[yy * W + xx] = P.C(c); }
+  function overRect(x0, y0, w, h, c) { for (var yy = y0; yy < y0 + h; yy++) for (var xx = x0; xx < x0 + w; xx++) over(xx, yy, c); }
+
+  /* 体の 形（女の子は 細めで スカート、男の子は 肩が 広めで ズボン） */
+  var sh = girl ? 4.6 : 5.6, waistY = girl ? 31 : 33, hipW = girl ? 4.2 : 5;
+
+  /* 1. うしろ髪 */
+  if (hairKey === "long") b.group(hair, 4, function (m) { m.P([[5, 9], [27, 9], [29, 30], [23, 33], [16, 31], [9, 33], [3, 30]]); });
+  if (hairKey === "pony") b.group(hair, 3, function (m) { m.S(24, 6, 29, 13, 5); m.S(29, 13, 28.4, 24, 4); m.S(28.4, 24, 27, 28, 2.4); });
+  if (hairKey === "bun") b.group(hair, 3, function (m) { m.E(16, 1.8, 4.6, 2.8); });
+
+  /* 2. マント・フード（うしろ） */
+  if (outfit === "cape") b.group(cloth, 4, function (m) { m.P([[16 - sh - 2, 22], [16 + sh + 2, 22], [25, 41], [21, 39.5], [16, 41], [11, 39.5], [7, 41]]); });
+  if (outfit === "hoodie") b.group(clothD, 2.5, function (m) { m.E(16, 21.5, 7.4, 3.2); });
+
+  /* 3. 足・くつ */
+  if (girl) {
+    b.group(skin, 1.6, function (m) { m.S(13.8, 36, 13.8, 43.6, 2.6); m.S(18.2, 36, 18.2, 43.6, 2.6); });
+    overRect(12, 41, 4, 3, white[2]); overRect(17, 41, 4, 3, white[2]);   // くつした
+  } else {
+    b.group(pants, 2.4, function (m) { m.P([[11.2, 32], [15.6, 32], [15.2, 44.4], [11.8, 44.4]]); m.P([[16.4, 32], [20.8, 32], [20.2, 44.4], [16.8, 44.4]]); });
   }
-  /* 2. 色を 置く。りんかく（B）は 細く する */
-  var DARK = P.C(P.DARK);
-  for (y = 0; y < H2; y++) for (x = 0; x < W2; x++) {
-    var ch = big[y * W2 + x];
-    if (isT(ch)) continue;
-    if (ch !== "B") { b.px[y * W2 + x] = P.C(col[ch]); continue; }
-    var sx = x >> 1, sy = y >> 1, ix = x & 1, iy = y & 1;
-    var l = k(sx - 1, sy), r = k(sx + 1, sy), u = k(sx, sy - 1), d = k(sx, sy + 1);
-    if ((ix === 0 && isT(l)) || (ix === 1 && isT(r)) || (iy === 0 && isT(u)) || (iy === 1 && isT(d))) continue;   // 外がわは けずる
-    var cand = [ix ? r : l, iy ? d : u, ix ? l : r, iy ? u : d], f = null;
-    for (i = 0; i < 4; i++) if (!isT(cand[i]) && cand[i] !== "B" && cand[i] !== "K") { f = cand[i]; break; }
-    if (!f) { b.px[y * W2 + x] = DARK; continue; }
-    if (!(isT(l) || isT(r) || isT(u) || isT(d))) {
-      var vert = u === "B" || d === "B", horz = l === "B" || r === "B";
-      if ((vert && horz) || (vert && ix === 0) || (horz && iy === 0) || (!vert && !horz && ix === 0 && iy === 0)) {
-        b.px[y * W2 + x] = P.mix(col[f], DARK, 0.6); continue;
-      }
-    }
-    b.px[y * W2 + x] = P.C(col[f]);
+  b.group(ramp("#5a3a2a"), 1.6, function (m) { m.E(13.4, 45.4, 2.8, 1.8); m.E(18.6, 45.4, 2.8, 1.8); });
+
+  /* 4. スカート／コートの すそ */
+  if (outfit === "coat") {
+    b.group(cloth, 3.4, function (m) { m.P([[16 - sh, 23], [16 + sh, 23], [16 + sh + 2.2, 39.4], [16 - sh - 2.2, 39.4]]); });
+  } else if (girl) {
+    b.group(pants, 3, function (m) { m.P([[16 - hipW, 29.4], [16 + hipW, 29.4], [23.6, 38], [8.4, 38]]); });
+    for (x = 10; x < 23; x += 3) for (y = 33; y < 38; y++) over(x, y, pants[1]);   // ひだ
   }
-  /* 3. ふちの ひかりと かげ */
-  var mask = b.px.map(function (c) { return !!c; });
-  function m(xx, yy) { return xx >= 0 && yy >= 0 && xx < W2 && yy < H2 && mask[yy * W2 + xx]; }
-  for (y = 0; y < H2; y++) for (x = 0; x < W2; x++) {
-    var c = b.px[y * W2 + x];
-    if (!c || c === DARK || (c[0] + c[1] + c[2] < 110)) continue;
-    if (!m(x - 1, y) || !m(x, y - 1)) b.px[y * W2 + x] = P.mix(c, "#fff3c4", 0.3);
-    else if (!m(x + 1, y) || !m(x, y + 1)) b.px[y * W2 + x] = P.mix(c, "#1b1238", 0.32);
+
+  /* 5. うで・手 */
+  var armC = outfit === "vest" ? cloth : outfit === "cape" ? white : cloth;
+  b.group(armC, 1.8, function (m) { m.S(16 - sh, 23.4, 16 - sh - 1.6, 31, girl ? 2.8 : 3.4); m.S(16 + sh, 23.4, 16 + sh + 1.6, 31, girl ? 2.8 : 3.4); });
+  b.group(skin, 1.4, function (m) { m.E(16 - sh - 1.8, 32.4, 1.7, 1.7); m.E(16 + sh + 1.8, 32.4, 1.7, 1.7); });
+
+  /* 6. どう */
+  var bodyC = outfit === "vest" ? ramp(A) : outfit === "cape" ? white : cloth;
+  if (outfit !== "coat") b.group(bodyC, 3, function (m) { m.P([[16 - sh, 22], [16 + sh, 22], [16 + hipW, waistY], [16 - hipW, waistY]]); });
+  var tx0 = Math.ceil(16 - hipW), tx1 = Math.floor(16 + hipW) - 1;
+
+  /* 7. 服の もよう */
+  if (outfit === "hoodie") {
+    overRect(13, 22, 6, 1, clothD[1]); over(14, 24, A); over(14, 25, A); over(17, 24, A); over(17, 25, A);
+    overRect(13, waistY - 4, 6, 1, clothD[1]);
+  } else if (outfit === "jacket") {
+    overRect(15, 22, 2, waistY - 22, white[3]); overRect(14, 22, 1, 3, clothD[1]); overRect(17, 22, 1, 3, clothD[1]);
+    overRect(18, 25, 2, 2, A);
+  } else if (outfit === "vest") {
+    overRect(15, 22, 2, waistY - 22, O); over(14, 22, O); over(17, 22, O);
+  } else if (outfit === "coat") {
+    overRect(15.5, 23, 1, 16, clothD[1]); overRect(14, 22, 4, 2, white[3]); over(18, 26, A); over(18, 27, A); overRect(12, 31, 3, 1, clothD[1]);
+  } else if (outfit === "suit") {
+    overRect(14, 22, 4, 1, white[3]); overRect(15, 23, 2, 1, white[3]); overRect(15, 24, 2, 5, A); over(15, 29, A);
+    for (i = 0; i < 4; i++) { over(13 + i * 0.5, 22 + i, clothD[1]); over(18 - i * 0.5, 22 + i, clothD[1]); }
+  } else if (outfit === "cape") {
+    overRect(15, 24, 2, 2, A); over(15, 24, "#ffffff");
+    b.group(cloth, 1.8, function (m) { m.E(16 - sh, 22.8, 3, 2); m.E(16 + sh, 22.8, 3, 2); });
+    overRect(tx0, waistY - 2, tx1 - tx0 + 1, 1, A);
+  } else if (outfit === "stripe") {
+    for (y = 24; y < waistY; y += 3) { overRect(tx0 - 3, y, tx1 - tx0 + 7, 1, A); }
+  }
+  if (!girl && outfit !== "coat") overRect(tx0, waistY - 1, tx1 - tx0 + 1, 1, mix(PC, "#000000", 0.35));   // ベルト
+
+  /* 8. くび・顔 */
+  b.group(skin, 1.6, function (m) { m.R(14.6, 20, 2.8, 3); });
+  b.group(skin, 7, function (m) { m.E(16, 12, 9.4, 8); m.E(16, 15.6, 7, 5.8); });
+
+  /* 9. 目・口・ほお */
+  var iris = P.C(hairKey && avatarPart("hairColor", avatar.hairColor).key === "black" ? "#5a7ad8" : mix(hairC[0], "#2a2a6a", 0.25));
+  var lash = P.C(mix(hairC[1], "#141423", 0.7));
+  /* 大きな 目：上の まつげ → こい ひとみ（白い ひかり）→ ひとみ → 明るい ひとみ。女の子は まつげが はねて、目が 1段 たて長 */
+  [[9, -1], [19, 1]].forEach(function (e) {
+    var ex = e[0], inner = e[1] < 0 ? ex + 3 : ex, outer = e[1] < 0 ? ex - 1 : ex + 4;
+    if (eyeKey === "dot") { b.rect(ex + 1, 13, 2, 2, lash); b.set(ex + 1, 13, "#ffffff"); return; }
+    if (eyeKey === "smile") { b.set(ex, 14, lash); b.set(ex + 1, 13, lash); b.set(ex + 2, 13, lash); b.set(ex + 3, 14, lash); return; }
+    b.rect(ex, 11, 4, 1, lash); if (girl) { b.set(outer, 11, lash); b.set(outer, 12, lash); }
+    b.rect(ex, 12, 4, 2, mix(iris, "#141423", 0.5));
+    b.rect(ex, 14, 4, 1, iris);
+    b.rect(ex + 1, 12, 2, 2, mix(iris, "#141423", 0.8));            // ひとみの 中心
+    b.set(e[1] < 0 ? ex : ex + 3, 12, "#ffffff"); b.set(e[1] < 0 ? ex + 2 : ex + 1, 14, mix(iris, "#ffffff", 0.6));
+    if (girl) { b.rect(ex, 15, 4, 1, mix(iris, "#ffffff", 0.45)); b.set(inner, 15, mix(skinC[0], iris, 0.3)); }
+    else { b.rect(ex + 1, 15, 2, 1, mix(skinC[1], "#5a2a3a", 0.25)); }
+  });
+  if (eyeKey === "glasses") {
+    var L = "#7ab0f0";
+    [[8, 13], [18, 23]].forEach(function (q) { b.rect(q[0], 10, q[1] - q[0] + 1, 1, L); b.rect(q[0], 16, q[1] - q[0] + 1, 1, L); b.rect(q[0], 10, 1, 7, L); b.rect(q[1], 10, 1, 7, L); });
+    b.rect(14, 12, 4, 1, L);
+  }
+  var blush = mix(skinC[0], "#ff7a9a", 0.45);
+  b.rect(7, 16, 2, 1, blush); b.rect(23, 16, 2, 1, blush);
+  if (eyeKey === "smile") b.rect(15, 18, 2, 2, "#c0505a"); else b.rect(15, 18, 2, 1, mix(skinC[1], "#c0505a", 0.6));
+
+  /* 10. まえ髪（ぎざぎざの 前髪と、顔の よこの 毛） */
+  var sideLen = hairKey === "long" ? 25 : hairKey === "pony" || hairKey === "bun" ? 17 : girl ? 18 : 14;
+  b.group(hair, 4, function (m) {
+    m.F(function (px, py) {
+      var inCap = Math.pow((px - 16) / 11, 2) + Math.pow((py - 10) / 9.4, 2) <= 1;
+      var fringe = 8.4 + Math.abs(((px + 1.5) % 5) - 2.5) * 1.2 + (Math.abs(px - 16) > 7 ? 2.4 : 0);
+      return inCap && py < fringe;
+    });
+    m.S(6.6, 9, 6.2, sideLen, 2.8); m.S(25.4, 9, 25.8, sideLen, 2.8);
+    if (hairKey === "spiky") [[8.5, 4.6, 6.5, 2.4], [12, 2.8, 10.5, -0.2], [16.5, 2, 17.5, -1], [20.5, 2.6, 22.5, -0.4], [24, 4.4, 26.5, 2.2]].forEach(function (q) {
+      m.P([[q[0] - 2.4, q[1] + 2.4], [q[2], q[3]], [q[0] + 2.4, q[1] + 2.4]]);
+    });
+  });
+  /* 髪の つや（天使の 輪） */
+  for (x = 9; x <= 22; x++) if (x < 14 || x > 16) over(x, 4 + Math.round(Math.pow(x - 16, 2) / 36), hair[4]);
+  if (hairKey === "pony") { b.rect(24, 6, 2, 2, A); }
+
+  /* 11. かぶりもの */
+  if (gear === "phones" || gear === "headset") {
+    b.group(ramp(G), 1.4, function (m) { m.F(function (px, py) { var d = Math.sqrt(Math.pow((px - 16) / 11.6, 2) + Math.pow((py - 11) / 11, 2)); return d > 0.9 && d < 1.05 && py < 10; }); });
+    b.group(ramp(G), 2, function (m) { m.E(5, 12.4, 2.4, 3.6); m.E(27, 12.4, 2.4, 3.6); });
+    b.rect(4, 12, 1, 2, g); b.rect(27, 12, 1, 2, g);
+    if (gear === "headset") { b.line(5, 15, 10, 19, G); b.rect(10, 19, 2, 1, g); }
+  } else if (gear === "beret") {
+    b.group(ramp(G), 3, function (m) { m.E(17.5, 2.8, 9.6, 3.6); }); b.rect(18, 0, 1, 1, g);
+  } else if (gear === "cap") {
+    b.group(ramp(G), 3, function (m) { m.F(function (px, py) { return Math.pow((px - 16) / 10.8, 2) + Math.pow((py - 6) / 6.2, 2) <= 1 && py < 6.6; }); });
+    b.group(ramp(g), 1.4, function (m) { m.R(4, 6.2, 17, 2); });
+  } else if (gear === "visor") {
+    b.rect(6, 11, 20, 5, G); b.rect(7, 12, 18, 1, g); b.rect(8, 13, 16, 1, mix(g, "#ffffff", 0.4));
+  } else if (gear === "hood") {
+    b.group(ramp(G, g), 3, function (m) { m.F(function (px, py) { return Math.pow((px - 16) / 12, 2) + Math.pow((py - 10.6) / 10.6, 2) <= 1 && !(Math.pow((px - 16) / 8.6, 2) + Math.pow((py - 13.4) / 7.4, 2) <= 1) && py < 21; }); });
+  } else if (gear === "crown") {
+    b.group(ramp(G), 2, function (m) { m.P([[10, 4.6], [9.6, 0], [13, 2.6], [16, -0.6], [19, 2.6], [22.4, 0], [22, 4.6]]); });
+    b.rect(15.5, 2, 1, 1, "#e8483a");
+  }
+
+  /* 12. ぶき（右手に 持つ。js/items.js の ITEM_HELD を 2倍に して 置く） */
+  var held = weapon && typeof ITEM_HELD !== "undefined" ? ITEM_HELD[weapon.shape] : null;
+  if (held) {
+    var hx = Math.round(16 + sh + 0.4);
+    Object.keys(held).forEach(function (ry) {
+      held[ry].split("").forEach(function (ch, ci) {
+        if (ch === ".") return;
+        b.rect(hx + ci * 2, 33 + (ry - 15) * 2, 2, 2, weapon.colors[ch - 1]);
+      });
+    });
+    b.group(skin, 1.4, function (m) { m.E(hx + 2.6, 32.6, 1.7, 1.7); });
   }
   b.outline();
-  var src = b.render(), dpr = window.devicePixelRatio || 1, F = Math.max(1, Math.ceil(W * scale * dpr / W2));
-  canvas.width = W2 * F; canvas.height = H2 * F;
-  if (canvas.id !== "battle-avatar") { canvas.style.width = W * scale + "px"; canvas.style.height = H * scale + "px"; }
+}
+
+function drawAvatar(canvas, avatar, jobKey, scale, alt, weapon) {
+  var P = PixelArt;
+  if (!avatarBuf) avatarBuf = new P.Buf(AVATAR_W, AVATAR_H);
+  avatarBuf.clear();
+  paintAvatar(avatarBuf, avatar || {}, jobDef(jobKey), alt, weapon);
+  var src = avatarBuf.render(), w = Math.round(15 * scale), h = Math.round(22.5 * scale);
+  var dpr = window.devicePixelRatio || 1, F = Math.max(1, Math.ceil(w * dpr / AVATAR_W));
+  canvas.width = AVATAR_W * F; canvas.height = AVATAR_H * F;
+  if (canvas.id !== "battle-avatar") { canvas.style.width = w + "px"; canvas.style.height = h + "px"; }
   canvas.style.imageRendering = "auto";
   var ctx = canvas.getContext("2d");
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
-}
-
-/* アバターを canvas に描く（avatar: {hair, hairColor, skin, eyes}、jobKey: しょくぎょう、alt: いろちがいの服、
- * weapon: 手に持たせる ぶき（js/items.js の そうび。無ければ 持たない）） */
-function drawAvatar(canvas, avatar, jobKey, scale, alt, weapon) {
-  avatar = avatar || {};
-  var job = jobDef(jobKey);
-  var grid = AVATAR_BODY.map(function (r) { return r.split(""); });
-  function over(rows) {
-    Object.keys(rows || {}).forEach(function (y) {
-      rows[y].split("").forEach(function (ch, x) { if (ch !== ".") grid[y][x] = ch; });
-    });
-  }
-  over(job.outfit);
-  /* 目の行は、顔の内側の「.」を はだに もどす（ほかの目の形の点が残らないように） */
-  var eyes = avatarPart("eyes", avatar.eyes).rows;
-  Object.keys(eyes).forEach(function (y) {
-    eyes[y].split("").forEach(function (ch, x) { if (x >= 4 && x <= 11) grid[y][x] = ch === "." ? "S" : ch; });
-  });
-  over(avatarPart("hair", avatar.hair).rows);
-  over(job.headgear);
-  /* ぶきは 右手（12〜15列）に重ねる。文字は「w1」などにして、下の色の表で ぶきの色にする */
-  var held = weapon && typeof ITEM_HELD !== "undefined" ? ITEM_HELD[weapon.shape] : null;
-  if (held) {
-    Object.keys(held).forEach(function (y) {
-      held[y].split("").forEach(function (ch, i) { if (ch !== ".") grid[y][12 + i] = "w" + ch; });
-    });
-  }
-  var skin = avatarPart("skin", avatar.skin).colors;
-  var hair = avatarPart("hairColor", avatar.hairColor).colors;
-  var col = {
-    B: SPRITE_BLACK, S: skin[0], s: skin[1], W: SPRITE_WHITE, K: SPRITE_BLACK, H: hair[0], h: hair[1],
-    O: alt ? avatarAltColor(job.colors[0]) : job.colors[0], o: alt ? avatarAltColor(job.colors[1]) : job.colors[1],
-    A: alt ? avatarAltColor(job.colors[2]) : job.colors[2], P: job.colors[3], X: "#4a3020",
-    G: job.headColors ? job.headColors[0] : "#2a2a3a", g: job.headColors ? job.headColors[1] : "#e05252", L: "#7ab0f0"
-  };
-  if (held) { col.w1 = weapon.colors[0]; col.w2 = weapon.colors[1]; col.w3 = weapon.colors[2]; }
-  drawAvatarHD(canvas, grid, col, scale);
 }
