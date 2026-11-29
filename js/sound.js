@@ -306,6 +306,8 @@ var Sound = (function () {
 
   return {
     select:  function () { playSeq([[880, 60]]); },
+    /* やさしい「ブブッ」（はじめての ぼうけんで、まちがえても こわくないように） */
+    soft:    function () { playSeq([[330, 90], [262, 150]], "triangle", 0.06); },
     correct: function () { playSeq([[523, 90], [659, 90], [784, 90], [1047, 160]]); },
     wrong:   function () { playSeq([[220, 140], [180, 220]], "sawtooth", 0.06); playNoise(180, 0.08, 300); },
     attack:  function () { playSeq([[980, 40], [1400, 40], [700, 60]], "triangle", 0.1); playNoise(70, 0.06, 2500); },

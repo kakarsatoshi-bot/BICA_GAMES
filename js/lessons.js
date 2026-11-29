@@ -1,0 +1,1557 @@
+/* =========================================================
+ * はじめての ぼうけん（入門）の しくみ（js/lessons.js）
+ * 中身は js/lessons_data.js。ここは「絵を うごかす」「さわって ためす」「クリアの きろく」を うけもつ。
+ *
+ * ことばを 読ませるより、見て・さわって わかる ことを だいじにする：
+ *  - 👀 みる     … マウス・キーボード・画面の 絵が、じっさいの うごきを くりかえし 見せる
+ *  - ✋ やってみる … じっさいに クリック／ダブルクリック／ドラッグ／キーを おす。できたら ⭕ で つぎへ
+ *                   しばらく できないと、👆 の 手が おてほんを 見せる（ことばの せつめいは 出さない）
+ *  - ❓ クイズ   … 絵の カードを えらぶ。まちがえても ♥ は へらない。何回でも えらべる
+ *  - 🔊 よみあげ … 字が にがてな人のために、ブラウザの 音声で ひとことを よむ（ON／OFF は save.lessonVoice）
+ *
+ * きろく：save.lessons[しょうの id] = { done: 1, at: クリアした時刻, clears: 回数 }
+ * EXP は はじめて クリアした ときだけ（くりかえして ランキングを あげる ことが できないように）。
+ * ========================================================= */
+var LESSON_XP = 15;       // しょうを はじめて クリアしたときの EXP
+var LESSON_MEDALS = 5;    // しょうを はじめて クリアしたときの まなびメダル
+
+var Lesson = (function () {
+  /* ---------- データ ---------- */
+  function subjects() {
+    var list = [];
+    COURSES.forEach(function (c) { (c.lessons || []).forEach(function (s) { list.push(s); }); });
+    return list;
+  }
+  function subjectDef(key) {
+    return subjects().filter(function (s) { return s.key === key; })[0] || null;
+  }
+  function isDone(chap) { return !!(save.lessons && save.lessons[chap.id] && save.lessons[chap.id].done); }
+  function doneCount(sub) { return sub.chapters.filter(isDone).length; }
+  function unlocked(sub, i) { return i === 0 || isDone(sub.chapters[i - 1]); }
+
+  function el(tag, cls, text, parent) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  /* ---------- いまの しょう ---------- */
+  var cur = null;   // { sub, chap, idx, step, ok, timers, keys, token }
+  var lastSub = null;   // クリア画面で ✕ を おしたときに もどる へや
+
+  /* ---------- 音声（よみあげ） ---------- */
+  var canSpeak = typeof window.speechSynthesis !== "undefined" && typeof window.SpeechSynthesisUtterance !== "undefined";
+  function stripEmoji(s) {
+    return String(s || "").replace(/[\u{1F000}-\u{1FFFF}←-⇿⌀-⏿①-➿⬀-⯿️‍]/gu, " ")
+      .replace(/\s+/g, " ").trim();
+  }
+  function speak(text) {
+    if (!canSpeak) return;
+    try {
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = "ja-JP";
+      u.rate = 0.95;
+      window.speechSynthesis.speak(u);
+    } catch (e) { /* よめない端末では なにもしない */ }
+  }
+  function stopSpeak() { if (canSpeak) try { window.speechSynthesis.cancel(); } catch (e) {} }
+  function sayStep(step) { speak(step.say || stripEmoji(step.cap)); }
+  function voiceOn() { return !!(save && save.lessonVoice); }
+  function renderVoiceBtn() {
+    var b = document.getElementById("lesson-voice");
+    if (!b) return;
+    b.classList.toggle("hidden", !canSpeak);
+    b.textContent = voiceOn() ? "🔊" : "🔈";
+    b.classList.toggle("is-on", voiceOn());
+    b.setAttribute("aria-label", voiceOn() ? "よみあげ オン" : "よみあげ オフ");
+  }
+
+  /* =========================================================
+   * 絵の 部品（ctx）。1ステップごとに 作りなおす
+   * ======================================================= */
+  function makeCtx(stage, step) {
+    var token = cur.token;
+    var c = {
+      stage: stage,
+      layer: stage,
+      step: step,
+      isDo: step.kind === "do",
+      isQuiz: step.kind === "quiz",
+      target: null,
+      el: el,
+      live: function () { return cur && cur.token === token; },
+      after: function (ms, fn) {
+        var id = setTimeout(function () { if (c.live()) fn(); }, ms);
+        cur.timers.push(id);
+        return id;
+      },
+      /* 👀 みる：reset → 時間ごとの うごき を くりかえす（list は [待つms, fn] の ならび） */
+      loop: function (reset, list, gap) {
+        var first = true;
+        function run() {
+          if (!c.live()) return;
+          reset();
+          var t = 0;
+          list.forEach(function (s) { t += s[0]; c.after(t, s[1]); });
+          c.after(t + (gap || 1400), function () {
+            if (first) { first = false; nudgeNext(); }
+            run();
+          });
+        }
+        c.after(250, run);
+      },
+      onKey: function (fn) {
+        var h = function (e) { if (c.live()) fn(e); };
+        document.addEventListener("keydown", h, true);
+        cur.keys.push(h);
+      },
+      done: function () { stepDone(); },
+      miss: function (target) {
+        if (cur.ok) return;
+        Sound.soft();
+        c.stage.classList.remove("ls-shake");
+        void c.stage.offsetWidth;
+        c.stage.classList.add("ls-shake");
+        c.hint(target);
+      },
+      /* 👆 の手が、おてほんの ばしょを トントンと しめす */
+      hint: function (target) {
+        var t = target || (typeof c.target === "function" ? c.target() : c.target);
+        if (!t || cur.ok) return;
+        var old = c.layer.querySelector(".ls-ghost");
+        if (old) old.remove();
+        var g = el("div", "ls-ghost", "👆", c.layer);
+        var p = c.posOf(t);
+        g.style.left = p.x + "%";
+        g.style.top = p.y + "%";
+        t.classList.add("ls-target-glow");
+        c.after(2600, function () { g.remove(); });
+      },
+      /* el の まんなかが layer の どこか（%） */
+      posOf: function (e, layer) {
+        var L = (layer || c.layer).getBoundingClientRect(), r = e.getBoundingClientRect();
+        if (!L.width) return { x: 50, y: 50 };
+        return { x: (r.left + r.width / 2 - L.left) / L.width * 100, y: (r.top + r.height / 2 - L.top) / L.height * 100 };
+      },
+      place: function (e, x, y) { e.style.left = x + "%"; e.style.top = y + "%"; return e; },
+      pop: function (text, target, cls) {
+        var p = c.posOf(target);
+        var b = el("div", "ls-pop" + (cls ? " " + cls : ""), text, c.layer);
+        c.place(b, p.x, p.y);
+        c.after(1100, function () { b.remove(); });
+        return b;
+      }
+    };
+
+    /* モニター（中の「画面」が layer になる） */
+    c.monitor = function (opts) {
+      opts = opts || {};
+      var mon = el("div", "ls-monitor" + (opts.wide ? " wide" : ""), null, stage);
+      var scr = el("div", "ls-screen", null, mon);
+      if (opts.taskbar !== false) {
+        var tb = el("div", "ls-taskbar", null, scr);
+        el("span", "ls-start", "⊞", tb);
+        c.clock = el("span", "ls-clock", "12:00", tb);
+      }
+      c.layer = scr;
+      return scr;
+    };
+    /* デスクトップの アイコン（emoji の絵＋下に小さな名前） */
+    c.icon = function (pic, x, y, label, parent) {
+      var ic = el("div", "ls-icon", null, parent || c.layer);
+      el("span", "ls-icon-pic", pic, ic);
+      if (label) el("span", "ls-icon-label", label, ic);
+      c.place(ic, x, y);
+      return ic;
+    };
+    /* ファイル（白い紙の上に 絵） */
+    c.file = function (pic, x, y, parent) {
+      var f = el("div", "ls-icon ls-file", null, parent || c.layer);
+      var paper = el("span", "ls-paper", null, f);
+      el("span", "ls-paper-pic", pic || "", paper);
+      c.place(f, x, y);
+      return f;
+    };
+    /* フォルダ（はこ。右下に 中身の しるし） */
+    c.folder = function (badge, x, y, parent) {
+      var f = el("div", "ls-icon ls-folder", null, parent || c.layer);
+      el("span", "ls-icon-pic", "📁", f);
+      if (badge) el("span", "ls-folder-badge", badge, f);
+      c.place(f, x, y);
+      return f;
+    };
+    /* 画面の やじるし（ほんものの マウスの かわりに うごく） */
+    c.cursor = function (x, y) {
+      var cu = el("div", "ls-cursor", null, c.layer);
+      cu.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 1 L2 19 L7 14.5 L10.5 22 L13.5 20.7 L10 13.3 L16.5 13.3 Z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+      c.place(cu, x == null ? 80 : x, y == null ? 80 : y);
+      return {
+        el: cu,
+        to: function (t, ms) {
+          cu.style.transitionDuration = (ms == null ? 700 : ms) + "ms";
+          if (Array.isArray(t)) c.place(cu, t[0], t[1]);
+          else { var p = c.posOf(t); c.place(cu, p.x, p.y); }
+        },
+        jump: function (x2, y2) { cu.style.transitionDuration = "0ms"; c.place(cu, x2, y2); },
+        hide: function () { cu.classList.add("hidden"); }
+      };
+    };
+    /* つくえの上の マウス（ボタンが 光る） */
+    c.mouse = function () {
+      var m = el("div", "ls-mouse", null, stage);
+      m.innerHTML = '<svg viewBox="0 0 60 96" aria-hidden="true">' +
+        '<path d="M30 4 C30 -4 30 -4 30 -10" stroke="#9a9ac0" stroke-width="3" fill="none"/>' +
+        '<rect x="4" y="6" width="52" height="86" rx="26" fill="#e8e8f2" stroke="#222" stroke-width="3"/>' +
+        '<path class="ls-mb ls-mb-l" d="M30 8 L30 42 L6 42 L6 32 A24 24 0 0 1 30 8 Z" stroke="#222" stroke-width="2"/>' +
+        '<path class="ls-mb ls-mb-r" d="M30 8 A24 24 0 0 1 54 32 L54 42 L30 42 Z" stroke="#222" stroke-width="2"/>' +
+        '<rect x="26" y="16" width="8" height="14" rx="4" fill="#555"/></svg>';
+      return {
+        el: m,
+        /* side: "l" | "r"、times: 何回 おすか、hold: おしたままに するか */
+        press: function (side, times, hold) {
+          var b = m.querySelector(".ls-mb-" + (side || "l"));
+          var n = times || 1;
+          for (var i = 0; i < n; i++) {
+            (function (k) {
+              c.after(k * 200, function () {
+                b.classList.add("on");
+                Sound.select();
+                if (!hold) c.after(130, function () { b.classList.remove("on"); });
+              });
+            })(i);
+          }
+        },
+        release: function () { m.querySelectorAll(".ls-mb").forEach(function (b) { b.classList.remove("on"); }); },
+        light: function (side) { m.querySelector(".ls-mb-" + side).classList.add("glow"); },
+        slide: function (dx, dy) { m.style.transform = "translate(" + (dx || 0) + "%, " + (dy || 0) + "%)"; }
+      };
+    };
+    /* ミニ キーボード（日本の キーボードの ならびを ちいさく。だいじな キーだけ 名前を出す） */
+    c.keyboard = function (parent) {
+      var kb = el("div", "ls-kb", null, parent || stage);
+      var rows = [
+        [["Zen", "半/全", 1.2], ["1"], ["2"], ["3"], ["4"], ["5"], ["6"], ["7"], ["8"], ["9"], ["0"], ["-", "-"], ["^", "^"], ["BS", "BS ⌫", 1.8]],
+        [["Tab", "Tab", 1.5], ["Q"], ["W"], ["E"], ["R"], ["T"], ["Y"], ["U"], ["I"], ["O"], ["P"], ["@", "@"], ["[", "["], ["Enter", "Enter ↵", 1.5]],
+        [["Caps", "", 1.8], ["A"], ["S"], ["D"], ["F"], ["G"], ["H"], ["J"], ["K"], ["L"], [";", ";"], ["*", "*"], ["]", "]"], ["Enter2", "", 1.2]],
+        [["Shift", "Shift", 2.3], ["Z"], ["X"], ["C"], ["V"], ["B"], ["N"], ["M"], [",", ","], [".", "."], ["/", "/"], ["ShiftR", "Shift", 2.7]],
+        [["Ctrl", "Ctrl", 1.6], ["Win", "⊞", 1], ["Alt", "Alt", 1], ["Muhenkan", "", 1.2], ["Space", "", 5], ["Henkan", "", 1.2], ["AltR", "Alt", 1], ["CtrlR", "Ctrl", 1.6]]
+      ];
+      var keys = {};
+      rows.forEach(function (row) {
+        var r = el("div", "ls-kb-row", null, kb);
+        row.forEach(function (k) {
+          var id = k[0], label = k.length > 1 ? k[1] : k[0];
+          var key = el("div", "ls-key", label, r);
+          key.style.flexGrow = k[2] || 1;
+          key.dataset.key = id;
+          keys[id] = key;
+        });
+      });
+      /* Enter は 2だんに またがる形。どちらを光らせても 両方 光る */
+      function ids(id) { return id === "Enter" ? ["Enter", "Enter2"] : [id]; }
+      return {
+        el: kb,
+        key: function (id) { return keys[id]; },
+        light: function (list, on) {
+          list.forEach(function (id) { ids(id).forEach(function (i) { if (keys[i]) keys[i].classList.toggle("lit", on !== false); }); });
+        },
+        press: function (list) {
+          list.forEach(function (id) {
+            ids(id).forEach(function (i) {
+              if (!keys[i]) return;
+              keys[i].classList.add("down");
+              c.after(220, function () { keys[i].classList.remove("down"); });
+            });
+          });
+        }
+      };
+    };
+    /* キーの 絵（[Ctrl] ＋ [C]） */
+    c.keycaps = function (list, parent, cls) {
+      var w = el("span", "ls-caps" + (cls ? " " + cls : ""), null, parent);
+      list.forEach(function (k, i) {
+        if (i) el("span", "ls-plus", "＋", w);
+        el("kbd", "ls-cap", k, w);
+      });
+      return w;
+    };
+    /* Excel の 画面（リボン・数式バー・ます目） */
+    c.sheet = function (opts) {
+      opts = opts || {};
+      var scr = c.monitor({ taskbar: false, wide: true });
+      var app = el("div", "ls-xl", null, scr);
+      var bar = el("div", "ls-xl-title", null, app);
+      el("span", "ls-xl-logo", "X", bar);
+      el("span", null, "Excel", bar);
+      var ribbon = el("div", "ls-xl-ribbon", null, app);
+      var fbar = el("div", "ls-xl-fbar", null, app);
+      var nameBox = el("span", "ls-xl-name", "", fbar);
+      el("span", "ls-xl-fx", "fx", fbar);
+      var fx = el("span", "ls-xl-formula", "", fbar);
+      var cols = opts.cols || 5, rows = opts.rows || 6;
+      var grid = el("div", "ls-xl-grid", null, app);
+      grid.style.gridTemplateColumns = "0.6fr repeat(" + cols + ", 1fr)";
+      var cells = {}, colHeads = {}, rowHeads = {};
+      el("div", "ls-xl-corner", "", grid);
+      for (var ci = 0; ci < cols; ci++) {
+        var L = String.fromCharCode(65 + ci);
+        colHeads[L] = el("div", "ls-xl-head ls-xl-colhead", L, grid);
+      }
+      for (var ri = 1; ri <= rows; ri++) {
+        rowHeads[ri] = el("div", "ls-xl-head ls-xl-rowhead", String(ri), grid);
+        for (var cj = 0; cj < cols; cj++) {
+          var ref = String.fromCharCode(65 + cj) + ri;
+          var cell = el("div", "ls-xl-cell", "", grid);
+          cell.dataset.ref = ref;
+          cells[ref] = cell;
+        }
+      }
+      var S = {
+        app: app, ribbon: ribbon, grid: grid, fx: fx, nameBox: nameBox,
+        cell: function (ref) { return cells[ref]; },
+        cells: cells,
+        colHead: function (L) { return colHeads[L]; },
+        rowHead: function (n) { return rowHeads[n]; },
+        set: function (ref, v, cls) {
+          var e = cells[ref];
+          e.textContent = v == null ? "" : String(v);
+          e.classList.toggle("num", typeof v === "number" || /^-?\d+(\.\d+)?$/.test(String(v)));
+          if (cls) e.classList.add(cls);
+          return e;
+        },
+        select: function (ref) {
+          Object.keys(cells).forEach(function (k) { cells[k].classList.remove("sel"); });
+          Object.keys(colHeads).forEach(function (k) { colHeads[k].classList.remove("on"); });
+          Object.keys(rowHeads).forEach(function (k) { rowHeads[k].classList.remove("on"); });
+          if (!ref) { nameBox.textContent = ""; return; }
+          cells[ref].classList.add("sel");
+          colHeads[ref.charAt(0)].classList.add("on");
+          rowHeads[ref.slice(1)].classList.add("on");
+          nameBox.textContent = ref;
+        },
+        /* B2:B4 のような はんい（たて1れつ）の セル */
+        range: function (from, to) {
+          var L = from.charAt(0), a = +from.slice(1), b = +to.slice(1), out = [];
+          for (var i = a; i <= b; i++) out.push(cells[L + i]);
+          return out;
+        }
+      };
+      return S;
+    };
+    /* ドラッグできる ものに する。onDrop(x%, y%) が true を かえせば その場に のこす。false なら もとに もどる */
+    c.draggable = function (item, onDrop) {
+      var home = null, dragging = false, offX = 0, offY = 0;
+      item.classList.add("ls-draggable");
+      item.addEventListener("pointerdown", function (e) {
+        if (cur.ok && !item.dataset.multi) return;
+        if (item.dataset.locked) return;
+        e.preventDefault();
+        dragging = true;
+        home = home || { x: parseFloat(item.style.left), y: parseFloat(item.style.top) };
+        var p = c.posOf(item);
+        var L = c.layer.getBoundingClientRect();
+        offX = (e.clientX - L.left) / L.width * 100 - p.x;
+        offY = (e.clientY - L.top) / L.height * 100 - p.y;
+        item.classList.add("dragging");
+        try { item.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      item.addEventListener("pointermove", function (e) {
+        if (!dragging) return;
+        var L = c.layer.getBoundingClientRect();
+        var x = (e.clientX - L.left) / L.width * 100 - offX;
+        var y = (e.clientY - L.top) / L.height * 100 - offY;
+        c.place(item, Math.max(0, Math.min(100, x)), Math.max(0, Math.min(100, y)));
+      });
+      function end() {
+        if (!dragging) return;
+        dragging = false;
+        item.classList.remove("dragging");
+        var p = c.posOf(item);
+        if (!onDrop(p.x, p.y)) {
+          item.classList.add("ls-back");
+          c.place(item, home.x, home.y);
+          c.after(350, function () { item.classList.remove("ls-back"); });
+        }
+      }
+      item.addEventListener("pointerup", end);
+      item.addEventListener("pointercancel", end);
+      return { home: function () { return home; } };
+    };
+    /* (x, y) が target の上か（すこし ひろめに みる） */
+    c.over = function (x, y, target) {
+      var p = c.posOf(target);
+      return Math.abs(p.x - x) < 11 && Math.abs(p.y - y) < 16;
+    };
+    /* ダブルクリック（指でも すばやく 2かい タップで 同じ）。single は 1かい目の とき */
+    c.onDouble = function (target, onDouble, onSingle) {
+      var last = 0, timer = null;
+      target.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        var now = Date.now();
+        if (now - last < 500) {
+          last = 0;
+          clearTimeout(timer);
+          onDouble();
+        } else {
+          last = now;
+          if (onSingle) onSingle(true);
+          clearTimeout(timer);
+          timer = setTimeout(function () { if (last && c.live() && onSingle) onSingle(false); }, 520);
+        }
+      });
+    };
+    /* みぎクリック（指では ながおし） */
+    c.onRight = function (target, onRight, onLeft) {
+      var press = null;
+      target.addEventListener("contextmenu", function (e) { e.preventDefault(); onRight(); });
+      target.addEventListener("pointerdown", function (e) {
+        if (e.pointerType === "mouse") { if (e.button === 0 && onLeft) onLeft(); return; }
+        press = setTimeout(function () { press = null; if (c.live()) onRight(); }, 550);
+      });
+      ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) {
+        target.addEventListener(ev, function () { if (press) { clearTimeout(press); press = null; if (onLeft && ev === "pointerup") onLeft(); } });
+      });
+    };
+    return c;
+  }
+
+  /* 絵（ならべた 絵文字・キー・字）。pic シーン と クイズの カード で つかう */
+  function renderPicItem(item, parent, c) {
+    if (item && typeof item === "object") {
+      if (item.keys) return c.keycaps(item.keys, parent);
+      if (item.text != null) return el("span", "ls-pic-text", item.text, parent);
+    }
+    return el("span", "ls-pic-item" + (item === "➡" || item === "⬇" || item === "＝" ? " ls-pic-arrow" : ""), item, parent);
+  }
+
+  /* =========================================================
+   * シーン（js/lessons_data.js の scene）
+   * ======================================================= */
+  var SCENES = {
+    /* 並べた 絵（まとめ・クイズの 問題） */
+    pic: function (c, p) {
+      var box = el("div", "ls-pic", null, c.stage);
+      (p.rows || []).forEach(function (row, ri) {
+        var r = el("div", "ls-pic-row", null, box);
+        r.style.animationDelay = (ri * 0.25) + "s";
+        row.forEach(function (it) { if (it !== "") renderPicItem(it, r, c); });
+        /* ながい ならびは 字を ちいさく（ぶたいから はみ出さないように） */
+        var len = row.reduce(function (n, it) {
+          if (it === "") return n;
+          if (it && it.keys) return n + it.keys.join("").length * 0.45 + 1;
+          if (it && it.text != null) return n + String(it.text).length * 0.45 + 1;
+          return n + Math.max(1, Array.from(String(it)).length) + 0.4;
+        }, 0);
+        if (len > 9) r.style.fontSize = Math.max(3.6, 80 / len) + "cqw";
+      });
+    },
+
+    /* クイズ：まえ ➡ あと の もじの はこ（p.before・p.after は ぎょうの ならび） */
+    editorQuiz: function (c, p) {
+      var box = el("div", "ls-edq", null, c.stage);
+      function ed(lines) {
+        var e = el("div", "ls-editor ls-edq-box", null, box);
+        lines.forEach(function (t, i) {
+          var ln = el("div", "ls-line", null, e);
+          el("span", null, t, ln);
+          if (i === lines.length - 1) el("span", "ls-caret", "", ln);
+        });
+      }
+      ed(p.before);
+      el("span", "ls-pic-item ls-pic-arrow ls-edq-arrow", "➡", box);
+      ed(p.after);
+    },
+
+    /* クイズ：セルに うちこんだ ところ（きめる まえ） */
+    typingQuiz: function (c) {
+      var S = c.sheet();
+      S.set("B1", "てん");
+      S.select("B2");
+      S.cell("B2").textContent = "100";
+      S.cell("B2").classList.add("editing");
+      S.fx.textContent = "100";
+      var nx = el("div", "ls-xl-goal", "⬇ ✅", S.app);
+      nx.classList.add("ls-xl-next");
+    },
+
+    /* マウスを うごかす ➡ やじるしが うごく */
+    mouseMove: function (c) {
+      c.monitor();
+      var m = c.mouse();
+      if (!c.isDo) {
+        var cu = c.cursor(30, 55);
+        c.loop(function () { cu.jump(30, 55); m.slide(0, 0); }, [
+          [0, function () { m.slide(-40, 0); cu.to([12, 55], 800); }],
+          [900, function () { m.slide(40, -20); cu.to([70, 30], 900); }],
+          [1000, function () { m.slide(10, 25); cu.to([45, 75], 900); }]
+        ], 1000);
+        return;
+      }
+      var star = c.icon("⭐", 68, 40);
+      star.classList.add("ls-star", "ls-target");
+      c.target = star;
+      var hit = function () {
+        if (cur.ok) return;
+        star.classList.add("ls-spin");
+        c.done();
+      };
+      star.addEventListener("pointerenter", hit);
+      star.addEventListener("pointerdown", hit);
+    },
+
+    /* クリック ＝ えらぶ */
+    click: function (c) {
+      c.monitor();
+      var m = c.mouse();
+      var file = c.file("", 35, 42), folder = c.folder("", 62, 42);
+      if (!c.isDo) {
+        var cu = c.cursor(80, 80);
+        c.loop(function () { file.classList.remove("sel"); cu.jump(80, 80); }, [
+          [0, function () { cu.to(file); }],
+          [850, function () { m.press("l"); file.classList.add("sel"); c.pop("カチッ", file); }]
+        ], 1700);
+        return;
+      }
+      m.light("l");
+      file.classList.add("ls-target");
+      c.target = file;
+      [file, folder].forEach(function (ic) {
+        ic.addEventListener("click", function () {
+          if (cur.ok) return;
+          [file, folder].forEach(function (x) { x.classList.remove("sel"); });
+          ic.classList.add("sel");
+          if (ic === file) c.done(); else c.miss(file);
+        });
+      });
+    },
+
+    /* ダブルクリック ＝ ひらく */
+    dblclick: function (c) {
+      c.monitor();
+      var m = c.mouse();
+      var folder = c.folder("", 40, 42);
+      var win = el("div", "ls-win hidden", null, c.layer);
+      var wt = el("div", "ls-win-title", null, win);
+      el("span", null, "📂", wt);
+      el("span", "ls-win-x", "✕", wt);
+      var wb = el("div", "ls-win-body", null, win);
+      ["", "", ""].forEach(function (pic, i) { c.file(pic, 22 + i * 28, 50, wb); });
+      function open() { win.classList.remove("hidden"); folder.classList.add("sel"); folder.querySelector(".ls-icon-pic").textContent = "📂"; }
+      function close() { win.classList.add("hidden"); folder.classList.remove("sel"); folder.querySelector(".ls-icon-pic").textContent = "📁"; }
+      if (!c.isDo) {
+        var cu = c.cursor(80, 80);
+        c.loop(function () { close(); cu.jump(80, 80); }, [
+          [0, function () { cu.to(folder); }],
+          [850, function () { m.press("l", 2); c.pop("カチカチッ", folder); }],
+          [450, open]
+        ], 1900);
+        return;
+      }
+      m.light("l");
+      folder.classList.add("ls-target");
+      c.target = folder;
+      c.onDouble(folder, function () {
+        if (cur.ok) return;
+        open();
+        c.done();
+      }, function (first) {
+        if (cur.ok) return;
+        if (first) folder.classList.add("sel");
+        else c.pop("👆👆", folder, "ls-pop-hint");   /* 1かいだけ だったら「もう1かい すばやく」を 絵で */
+      });
+    },
+
+    /* ドラッグ ＝ うごかす */
+    drag: function (c) {
+      c.monitor();
+      var m = c.mouse();
+      var file = c.file("", 25, 45), folder = c.folder("", 72, 45);
+      if (!c.isDo) {
+        var cu = c.cursor(80, 80);
+        c.loop(function () {
+          file.classList.remove("ls-gone", "sel", "dragging");
+          file.style.transitionDuration = "0ms";
+          c.place(file, 25, 45);
+          cu.jump(80, 80);
+          m.release();
+        }, [
+          [0, function () { cu.to(file); }],
+          [800, function () { m.press("l", 1, true); file.classList.add("sel", "dragging"); c.pop("✊", file); }],
+          [400, function () { file.style.transitionDuration = "1000ms"; c.place(file, 72, 45); cu.to(folder, 1000); }],
+          [1100, function () { m.release(); file.classList.add("ls-gone"); folder.classList.add("ls-bounce"); c.pop("ポン", folder); }],
+          [500, function () { folder.classList.remove("ls-bounce"); }]
+        ], 1300);
+        return;
+      }
+      m.light("l");
+      file.classList.add("ls-target");
+      c.target = file;
+      c.draggable(file, function (x, y) {
+        if (c.over(x, y, folder)) {
+          file.classList.add("ls-gone");
+          folder.classList.add("ls-bounce");
+          c.done();
+          return true;
+        }
+        c.hint(file);
+        return false;
+      });
+    },
+
+    /* みぎクリック ＝ メニュー */
+    rightclick: function (c) {
+      c.monitor();
+      var m = c.mouse();
+      var file = c.file("", 35, 38);
+      var menu = el("div", "ls-menu hidden", null, c.layer);
+      [["📋", "コピー"], ["✂️", "きりとり"], ["✏️", "なまえ"], ["🗑️", "さくじょ"]].forEach(function (r) {
+        var row = el("div", "ls-menu-row", null, menu);
+        el("span", null, r[0], row);
+        el("span", "ls-menu-label", r[1], row);
+      });
+      c.place(menu, 52, 34);
+      function show() { menu.classList.remove("hidden"); file.classList.add("sel"); }
+      function hide() { menu.classList.add("hidden"); file.classList.remove("sel"); }
+      if (!c.isDo) {
+        var cu = c.cursor(80, 85);
+        c.loop(function () { hide(); cu.jump(80, 85); }, [
+          [0, function () { cu.to(file); }],
+          [850, function () { m.press("r"); c.pop("みぎ カチッ", file); }],
+          [250, show]
+        ], 1900);
+        return;
+      }
+      m.light("r");
+      file.classList.add("ls-target");
+      c.target = file;
+      c.onRight(file, function () {
+        if (cur.ok) return;
+        show();
+        c.done();
+      }, function () {
+        if (cur.ok) return;
+        file.classList.add("sel");
+        c.pop("👉", file, "ls-pop-hint");
+        m.light("r");
+      });
+    },
+
+    /* キーボードの だいじな キー（Enter・スペース・バックスペース・半角/全角） */
+    keys: function (c, p) {
+      var key = p.key;
+      var box = el("div", "ls-keys", null, c.stage);
+      var ed = el("div", "ls-editor", null, box);
+      var ime = el("span", "ls-ime", "あ", ed);
+      var lines = el("div", "ls-lines", null, ed);
+      var kb = c.keyboard(box);
+      var START = { Enter: ["ねこ"], Space: ["ねこ"], BS: ["ねこX"], Zen: ["ねこ"] }[key];
+      var state;
+      function render() {
+        lines.innerHTML = "";
+        state.forEach(function (t, i) {
+          var ln = el("div", "ls-line", null, lines);
+          var parts = t.split("␣");
+          parts.forEach(function (s, j) {
+            if (j) el("span", "ls-space", "␣", ln);
+            el("span", null, s, ln);
+          });
+          if (i === state.length - 1) el("span", "ls-caret", "", ln);
+        });
+      }
+      function reset() { state = START.slice(); ime.textContent = "あ"; render(); }
+      function effect() {
+        if (key === "Enter") state.push("");
+        else if (key === "Space") state[state.length - 1] += "␣";
+        else if (key === "BS") state[state.length - 1] = state[state.length - 1].slice(0, -1);
+        else if (key === "Zen") ime.textContent = ime.textContent === "あ" ? "A" : "あ";
+        render();
+        ed.classList.remove("ls-flash"); void ed.offsetWidth; ed.classList.add("ls-flash");
+      }
+      /* そのあとに 字を うつ ところまで 見せる（スペースの「あける」、Enter の「つぎの ぎょう」が わかるように） */
+      function typeMore() {
+        if (key === "Enter") { state[state.length - 1] = "いぬ"; render(); }
+        else if (key === "Space") { state[state.length - 1] += "いぬ"; render(); }
+        else if (key === "Zen") { state[state.length - 1] += ime.textContent === "A" ? "cat" : "いぬ"; render(); }
+      }
+      kb.light([key]);
+      reset();
+      if (!c.isDo) {
+        c.loop(reset, [
+          [700, function () { kb.press([key]); Sound.select(); effect(); }],
+          [700, typeMore],
+          key === "Zen" ? [900, function () { kb.press([key]); Sound.select(); effect(); }] : [0, function () {}],
+          key === "Zen" ? [500, typeMore] : [0, function () {}]
+        ], 1500);
+        return;
+      }
+      var target = kb.key(key);
+      target.classList.add("ls-target");
+      c.target = target;
+      function ok() {
+        if (cur.ok) return;
+        kb.press([key]);
+        effect();
+        c.done();
+      }
+      target.addEventListener("pointerdown", function (e) { e.preventDefault(); ok(); });
+      if (key === "Enter") kb.key("Enter2").addEventListener("pointerdown", function (e) { e.preventDefault(); ok(); });
+      var MAP = { Enter: "Enter", " ": "Space", Spacebar: "Space", Backspace: "BS" };
+      c.onKey(function (e) {
+        var id = MAP[e.key];
+        if (!id || e.ctrlKey || e.altKey || e.metaKey) return;
+        e.preventDefault();
+        if (cur.ok) return;
+        if (id === key) ok();
+        else { kb.press([id]); c.miss(target); }
+      });
+    },
+
+    /* ファイル（かみ）が フォルダ（はこ）に はいる */
+    folderIn: function (c) {
+      c.monitor();
+      var folder = c.folder("", 72, 45);
+      var files = [c.file("", 20, 22), c.file("", 30, 48), c.file("", 20, 74)];
+      var homes = [[20, 22], [30, 48], [20, 74]];
+      var steps = [];
+      files.forEach(function (f, i) {
+        steps.push([i ? 700 : 300, function () {
+          f.style.transitionDuration = "800ms";
+          c.place(f, 72, 45);
+        }]);
+        steps.push([800, function () { f.classList.add("ls-gone"); folder.classList.add("ls-bounce"); c.after(300, function () { folder.classList.remove("ls-bounce"); }); }]);
+      });
+      c.loop(function () {
+        files.forEach(function (f, i) { f.style.transitionDuration = "0ms"; f.classList.remove("ls-gone"); c.place(f, homes[i][0], homes[i][1]); });
+      }, steps, 1600);
+    },
+
+    /* おなじ しるしの フォルダへ わける（ドラッグの れんしゅう） */
+    sort: function (c) {
+      c.monitor();
+      var kinds = ["🖼️", "🎵", "📄"];
+      var folders = kinds.map(function (k, i) { return c.folder(k, 22 + i * 28, 70); });
+      var order = shuffleCopy([0, 1, 2]);
+      var left = 3;
+      order.forEach(function (k, i) {
+        var f = c.file(kinds[k], 22 + i * 28, 25);
+        f.dataset.multi = "1";
+        f.classList.add("ls-target");
+        c.draggable(f, function (x, y) {
+          for (var j = 0; j < folders.length; j++) {
+            if (c.over(x, y, folders[j])) {
+              if (j === k) {
+                f.dataset.locked = "1";
+                f.classList.add("ls-gone");
+                folders[j].classList.add("ls-bounce");
+                Sound.select();
+                c.after(300, function () { folders[j].classList.remove("ls-bounce"); });
+                left--;
+                if (left === 0) c.done();
+                return true;
+              }
+              c.miss(folders[k]);
+              return false;
+            }
+          }
+          return false;
+        });
+      });
+      c.target = function () { return c.layer.querySelector(".ls-file:not(.ls-gone)"); };
+    },
+
+    /* フォルダの なかに フォルダ */
+    nest: function (c) {
+      c.monitor();
+      var big = c.folder("", 70, 45);
+      big.classList.add("ls-big");
+      var small = c.folder("", 25, 45);
+      var win = el("div", "ls-win hidden", null, c.layer);
+      var wt = el("div", "ls-win-title", null, win);
+      el("span", null, "📂", wt);
+      var wb = el("div", "ls-win-body", null, win);
+      c.folder("", 30, 50, wb);
+      c.file("", 62, 50, wb);
+      c.loop(function () {
+        win.classList.add("hidden");
+        small.classList.remove("ls-gone");
+        small.style.transitionDuration = "0ms";
+        c.place(small, 25, 45);
+        big.querySelector(".ls-icon-pic").textContent = "📁";
+      }, [
+        [300, function () { small.style.transitionDuration = "900ms"; c.place(small, 70, 45); }],
+        [900, function () { small.classList.add("ls-gone"); big.classList.add("ls-bounce"); }],
+        [700, function () { big.classList.remove("ls-bounce"); big.querySelector(".ls-icon-pic").textContent = "📂"; win.classList.remove("hidden"); }]
+      ], 2000);
+    },
+
+    /* ほぞん しないで けすと きえる */
+    nosave: function (c) { saveStory(c, false); },
+    /* ほぞん してから けすと のこる */
+    withsave: function (c) { saveStory(c, true); },
+
+    /* 💾 を おす（Ctrl＋S でも） */
+    saveBtn: function (c) {
+      c.monitor();
+      var app = memoApp(c);
+      app.text.textContent = "ねこ🐱";
+      var folder = c.folder("", 86, 40);
+      var saved = c.file("📝", 86, 40);
+      saved.classList.add("ls-gone");
+      app.btns["💾"].classList.add("ls-target");
+      c.target = app.btns["💾"];
+      function ok() {
+        if (cur.ok) return;
+        app.btns["💾"].classList.add("down");
+        saved.classList.remove("ls-gone");
+        saved.classList.add("ls-appear");
+        folder.classList.add("ls-bounce");
+        c.done();
+      }
+      Object.keys(app.btns).forEach(function (k) {
+        app.btns[k].addEventListener("click", function () { if (k === "💾") ok(); else c.miss(app.btns["💾"]); });
+      });
+      c.onKey(function (e) {
+        if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) { e.preventDefault(); ok(); }
+      });
+    },
+
+    /* コピー（ふえる）／きりとり（うつる） */
+    copy: function (c, p) {
+      var cut = p.mode === "cut";
+      var box = el("div", "ls-copy", null, c.stage);
+      c.layer = box;
+      var slots = [0, 1, 2].map(function (i) {
+        var s = el("div", "ls-slot", null, box);
+        c.place(s, 20 + i * 30, 40);
+        return s;
+      });
+      var clip = el("div", "ls-clip", "📋", box);
+      c.place(clip, 50, 10);
+      var clipItem = el("span", "ls-clip-item", "", clip);
+      var bar = el("div", "ls-copy-keys", null, box);
+      var bC = el("button", "ls-keybtn", null, bar);
+      c.keycaps(["Ctrl", cut ? "X" : "C"], bC);
+      var bV = el("button", "ls-keybtn", null, bar);
+      c.keycaps(["Ctrl", "V"], bV);
+      bC.type = bV.type = "button";
+      var apple;
+      function reset() {
+        slots.forEach(function (s) { s.textContent = ""; s.classList.remove("filled", "cutout", "sel"); });
+        slots[0].textContent = "🍎";
+        slots[0].classList.add("filled", "sel");
+        clipItem.textContent = "";
+        clip.classList.remove("has");
+      }
+      function fly(from, to, then) {
+        var a = el("div", "ls-flyer", "🍎", box);
+        var p1 = c.posOf(from), p2 = c.posOf(to);
+        a.style.transitionDuration = "0ms";
+        c.place(a, p1.x, p1.y);
+        void a.offsetWidth;
+        a.style.transitionDuration = "600ms";
+        c.place(a, p2.x, p2.y);
+        c.after(620, function () { a.remove(); if (then) then(); });
+      }
+      function doCopy() {
+        bC.classList.add("down"); c.after(200, function () { bC.classList.remove("down"); });
+        Sound.select();
+        if (cut) { slots[0].textContent = ""; slots[0].classList.remove("filled", "sel"); slots[0].classList.add("cutout"); }
+        fly(slots[0], clip, function () { clipItem.textContent = "🍎"; clip.classList.add("has"); });
+      }
+      function doPaste(slot) {
+        bV.classList.add("down"); c.after(200, function () { bV.classList.remove("down"); });
+        Sound.select();
+        fly(clip, slot, function () { slot.textContent = "🍎"; slot.classList.add("filled"); c.pop("✨", slot); });
+      }
+      reset();
+      if (!c.isDo) {
+        var list = [[700, doCopy], [1300, function () { doPaste(slots[1]); }]];
+        if (!cut) list.push([1200, function () { doPaste(slots[2]); }]);
+        c.loop(reset, list, 1800);
+        return;
+      }
+      var phase = 0;
+      bC.classList.add("ls-target");
+      c.target = function () { return phase === 0 ? bC : bV; };
+      function press(which) {
+        if (cur.ok) return;
+        if (which === "c" && phase === 0) { phase = 1; doCopy(); bC.classList.remove("ls-target"); bV.classList.add("ls-target"); return; }
+        if (which === "v" && phase === 1) { phase = 2; doPaste(slots[1]); c.after(650, function () { c.done(); }); return; }
+        c.miss(phase === 0 ? bC : bV);
+      }
+      bC.addEventListener("click", function () { press("c"); });
+      bV.addEventListener("click", function () { press("v"); });
+      c.onKey(function (e) {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        var k = (e.key || "").toLowerCase();
+        if (k === "c" || k === "v" || k === "x") { e.preventDefault(); press(k === "x" ? "c" : k); }
+      });
+    },
+
+    /* Excel：れつ・ぎょう・セル */
+    grid: function (c, p) {
+      var S = c.sheet();
+      if (p.mark) { S.cell(p.mark).classList.add("ls-yellow"); S.select(null); return; }
+      if (p.target) {
+        var t = S.cell(p.target);
+        c.target = t;
+        /* しらせるのは 見出しだけ（どこかを 自分で さがす れんしゅう） */
+        S.colHead(p.target.charAt(0)).classList.add("ls-target-head");
+        S.rowHead(p.target.slice(1)).classList.add("ls-target-head");
+        var tag = el("div", "ls-xl-goal", p.target, S.app);
+        Object.keys(S.cells).forEach(function (ref) {
+          S.cells[ref].addEventListener("click", function () {
+            if (cur.ok) return;
+            S.select(ref);
+            if (ref === p.target) { t.classList.add("ls-yellow"); tag.classList.add("ok"); c.done(); }
+            else c.miss(t);
+          });
+        });
+        return;
+      }
+      var all = Object.keys(S.cells);
+      function clear() { all.forEach(function (r) { S.cells[r].classList.remove("ls-band", "ls-yellow"); }); S.select(null); }
+      function band(refs, head) {
+        all.forEach(function (r) { S.cells[r].classList.remove("ls-band"); });
+        document.querySelectorAll(".ls-xl-head.on").forEach(function (h) { h.classList.remove("on"); });
+        refs.forEach(function (r) { S.cells[r].classList.add("ls-band"); });
+        head.classList.add("on");
+      }
+      function colRefs(L) { return all.filter(function (r) { return r.charAt(0) === L; }); }
+      function rowRefs(n) { return all.filter(function (r) { return r.slice(1) === String(n); }); }
+      var list = [];
+      if (p.show === "col") ["A", "B", "C"].forEach(function (L, i) { list.push([i ? 900 : 300, function () { band(colRefs(L), S.colHead(L)); }]); });
+      else if (p.show === "row") [1, 2, 3].forEach(function (n, i) { list.push([i ? 900 : 300, function () { band(rowRefs(n), S.rowHead(n)); }]); });
+      else {
+        var ref = p.cell || "B3";
+        list = [
+          [300, function () { band(colRefs(ref.charAt(0)), S.colHead(ref.charAt(0))); }],
+          [900, function () { band(colRefs(ref.charAt(0)).concat(rowRefs(ref.slice(1))), S.rowHead(ref.slice(1))); S.colHead(ref.charAt(0)).classList.add("on"); }],
+          [900, function () { all.forEach(function (r) { S.cells[r].classList.remove("ls-band"); }); S.select(ref); S.cell(ref).classList.add("ls-yellow"); c.pop(ref, S.cell(ref)); }]
+        ];
+      }
+      c.loop(clear, list, 1600);
+    },
+
+    /* Excel：すうじを いれる */
+    typing: function (c, p) {
+      var S = c.sheet();
+      S.set("B1", "てん");
+      if (!c.isDo) {
+        var digits = ["1", "0", "0"];
+        var list = [];
+        digits.forEach(function (d, i) {
+          list.push([i ? 350 : 600, function () {
+            var v = digits.slice(0, i + 1).join("");
+            S.cell("B2").textContent = v; S.cell("B2").classList.add("editing"); S.fx.textContent = v; Sound.select();
+          }]);
+        });
+        list.push([700, function () {
+          S.cell("B2").classList.remove("editing"); S.set("B2", 100); S.select("B3"); S.fx.textContent = ""; c.pop("↵", S.cell("B2"));
+        }]);
+        c.loop(function () { S.set("B2", ""); S.cell("B2").classList.remove("editing"); S.select("B2"); S.fx.textContent = ""; }, list, 1600);
+        return;
+      }
+      var want = String(p.value || "100");
+      S.select("B2");
+      var goal = el("div", "ls-xl-goal", null, S.app);
+      c.keycaps(want.split("").concat(["↵"]), goal);
+      var input = el("input", "ls-xl-input", null, S.cell("B2"));
+      input.type = "text";
+      input.inputMode = "numeric";
+      input.autocomplete = "off";
+      input.setAttribute("aria-label", "B2");
+      c.target = S.cell("B2");
+      setTimeout(function () { try { input.focus(); } catch (e) {} }, 80);
+      S.cell("B2").addEventListener("click", function () { input.focus(); });
+      input.addEventListener("input", function () { S.fx.textContent = input.value; });
+      /* ゆびの人のために、↵ の ボタンも おせるように */
+      var go = el("button", "ls-keybtn ls-xl-enter", null, S.app);
+      go.type = "button";
+      c.keycaps(["Enter ↵"], go);
+      function submit() {
+        if (cur.ok) return;
+        /* 全角の すうじ（１００）でも OK にする（はじめての人が よく なる） */
+        var v = input.value.replace(/[０-９]/g, function (d) { return String.fromCharCode(d.charCodeAt(0) - 0xFEE0); }).trim();
+        if (v === want) {
+          input.remove();
+          S.set("B2", +v);
+          S.select("B3");
+          S.fx.textContent = "";
+          goal.classList.add("ok");
+          c.done();
+        } else {
+          input.value = "";
+          S.fx.textContent = "";
+          c.miss(S.cell("B2"));
+          input.focus();
+        }
+      }
+      input.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); submit(); }
+      });
+      go.addEventListener("click", submit);
+    },
+
+    /* すうじは みぎ、もじは ひだり */
+    align: function (c) {
+      var S = c.sheet();
+      S.set("A1", "ねこ"); S.set("B1", 100);
+      S.set("A2", "いぬ"); S.set("B2", 25);
+      var aL = el("div", "ls-arrow-l", "⬅", c.layer), aR = el("div", "ls-arrow-r", "➡", c.layer);
+      c.loop(function () {
+        aL.classList.remove("on"); aR.classList.remove("on");
+        S.range("A1", "A2").concat(S.range("B1", "B2")).forEach(function (e) { e.classList.remove("ls-band"); });
+      }, [
+        [300, function () { var p1 = c.posOf(S.cell("A1")); c.place(aL, p1.x, p1.y + 14); aL.classList.add("on"); S.range("A1", "A2").forEach(function (e) { e.classList.add("ls-band"); }); }],
+        [1200, function () { var p2 = c.posOf(S.cell("B1")); c.place(aR, p2.x, p2.y + 14); aR.classList.add("on"); S.range("B1", "B2").forEach(function (e) { e.classList.add("ls-band"); }); }]
+      ], 1800);
+    },
+
+    /* けいさんしき（＝A1＋B1） */
+    formula: function (c, p) {
+      var S = c.sheet();
+      function refsOn(on) { S.cell("A1").classList.toggle("ref-a", on); S.cell("B1").classList.toggle("ref-b", on); }
+      function fxShow(text) {
+        S.fx.innerHTML = "";
+        text.split(/(A1|B1)/).forEach(function (part) {
+          if (!part) return;
+          el("span", part === "A1" ? "ref-a-t" : part === "B1" ? "ref-b-t" : null, part, S.fx);
+        });
+      }
+      if (p.change) {
+        c.loop(function () { S.set("A1", 3); S.set("B1", 5); S.set("C1", 8); S.select("C1"); fxShow("=A1+B1"); refsOn(false); }, [
+          [700, function () { S.select("A1"); S.fx.textContent = "3"; }],
+          [700, function () { S.set("A1", 10); S.fx.textContent = "10"; S.cell("A1").classList.add("ls-flash"); Sound.select(); }],
+          [600, function () { S.cell("A1").classList.remove("ls-flash"); refsOn(true); }],
+          [500, function () { S.set("C1", 15); S.select("C1"); fxShow("=A1+B1"); c.pop("✨", S.cell("C1")); Sound.heal(); }],
+          [900, function () { refsOn(false); }]
+        ], 1600);
+        return;
+      }
+      var steps = ["=", "=A1", "=A1+", "=A1+B1"];
+      var list = steps.map(function (t, i) {
+        return [i ? 550 : 600, function () {
+          fxShow(t); S.cell("C1").innerHTML = ""; el("span", "ls-xl-edit", t, S.cell("C1"));
+          if (t.indexOf("A1") >= 0) S.cell("A1").classList.add("ref-a");
+          if (t.indexOf("B1") >= 0) S.cell("B1").classList.add("ref-b");
+          Sound.select();
+        }];
+      });
+      list.push([800, function () { S.set("C1", 8); refsOn(false); c.pop("8", S.cell("C1")); Sound.heal(); }]);
+      c.loop(function () { S.set("A1", 3); S.set("B1", 5); S.set("C1", ""); S.select("C1"); S.fx.textContent = ""; refsOn(false); }, list, 1700);
+    },
+
+    /* じぶんで しきを つくる */
+    formulaBuild: function (c) {
+      var S = c.sheet();
+      S.set("A1", 3); S.set("B1", 5); S.select("C1");
+      var pad = el("div", "ls-xl-pad", null, S.app);
+      var btn = {};
+      [["=", "＝"], ["+", "＋"], ["enter", "Enter ↵"]].forEach(function (b) {
+        var x = el("button", "ls-keybtn", null, pad);
+        x.type = "button";
+        c.keycaps([b[1]], x);
+        btn[b[0]] = x;
+      });
+      var seq = ["=", "A1", "+", "B1", "enter"];
+      var pos = 0, typed = "";
+      function elFor(k) { return k === "A1" || k === "B1" ? S.cell(k) : btn[k]; }
+      function mark() {
+        c.layer.querySelectorAll(".ls-target").forEach(function (e) { e.classList.remove("ls-target"); });
+        if (pos < seq.length) elFor(seq[pos]).classList.add("ls-target");
+      }
+      c.target = function () { return elFor(seq[pos]); };
+      mark();
+      function press(k) {
+        if (cur.ok) return;
+        if (k !== seq[pos]) { c.miss(elFor(seq[pos])); return; }
+        Sound.select();
+        pos++;
+        if (k === "enter") {
+          S.set("C1", 8);
+          S.cell("A1").classList.remove("ref-a"); S.cell("B1").classList.remove("ref-b");
+          c.pop("8", S.cell("C1"));
+          mark();
+          c.done();
+          return;
+        }
+        typed += k;
+        if (k === "A1") S.cell("A1").classList.add("ref-a");
+        if (k === "B1") S.cell("B1").classList.add("ref-b");
+        S.fx.textContent = typed;
+        S.cell("C1").innerHTML = "";
+        el("span", "ls-xl-edit", typed, S.cell("C1"));
+        mark();
+      }
+      btn["="].addEventListener("click", function () { press("="); });
+      btn["+"].addEventListener("click", function () { press("+"); });
+      btn.enter.addEventListener("click", function () { press("enter"); });
+      S.cell("A1").addEventListener("click", function () { press("A1"); });
+      S.cell("B1").addEventListener("click", function () { press("B1"); });
+      ["C1", "A2", "B2", "C2"].forEach(function (r) { S.cell(r).addEventListener("click", function () { if (!cur.ok) c.miss(elFor(seq[pos])); }); });
+      c.onKey(function (e) {
+        if (e.ctrlKey || e.altKey || e.metaKey) return;
+        if (e.key === "=" || e.key === "+") { e.preventDefault(); press(e.key); }
+        else if (e.key === "Enter") { e.preventDefault(); press("enter"); }
+      });
+    },
+
+    /* さんすうの きごう ➡ Excel の きごう */
+    ops: function (c) {
+      SCENES.pic(c, { rows: [
+        ["＋", "➡", { keys: ["+"] }],
+        ["−", "➡", { keys: ["-"] }],
+        ["×", "➡", { keys: ["*"] }],
+        ["÷", "➡", { keys: ["/"] }]
+      ] });
+    },
+
+    /* クイズ：C1 の こたえは？（＝A1＊B1） */
+    formulaQuiz: function (c) {
+      var S = c.sheet();
+      S.set("A1", 2); S.set("B1", 4); S.set("C1", "?");
+      S.select("C1");
+      S.fx.textContent = "=A1*B1";
+      S.cell("A1").classList.add("ref-a"); S.cell("B1").classList.add("ref-b");
+    },
+
+    /* Σ（オートSUM）で ごうけい */
+    sum: function (c) {
+      var S = c.sheet();
+      var sigma = el("button", "ls-xl-sigma", null, S.ribbon);
+      sigma.type = "button";
+      el("span", "ls-xl-sigma-pic", "Σ", sigma);
+      el("span", "ls-xl-sigma-label", "SUM", sigma);
+      S.set("B1", "てん");
+      S.set("B2", 10); S.set("B3", 20); S.set("B4", 30);
+      function reset() { S.set("B5", ""); S.select("B5"); S.fx.textContent = ""; S.range("B2", "B4").forEach(function (e) { e.classList.remove("ls-ants"); }); sigma.classList.remove("down"); }
+      function pressSigma() {
+        sigma.classList.add("down");
+        S.range("B2", "B4").forEach(function (e) { e.classList.add("ls-ants"); });
+        S.cell("B5").innerHTML = "";
+        el("span", "ls-xl-edit", "=SUM(B2:B4)", S.cell("B5"));
+        S.fx.textContent = "=SUM(B2:B4)";
+      }
+      function enter() {
+        S.range("B2", "B4").forEach(function (e) { e.classList.remove("ls-ants"); });
+        S.set("B5", 60);
+        S.select("B6");
+        c.pop("60", S.cell("B5"));
+      }
+      reset();
+      if (!c.isDo) {
+        var cu = c.cursor(85, 85);
+        c.loop(function () { reset(); cu.jump(85, 85); }, [
+          [0, function () { cu.to(sigma); }],
+          [800, function () { Sound.select(); pressSigma(); }],
+          [1200, function () { Sound.select(); c.pop("↵", S.cell("B5")); }],
+          [300, function () { enter(); Sound.heal(); }]
+        ], 1600);
+        return;
+      }
+      var phase = 0;
+      var go = el("button", "ls-keybtn ls-xl-enter", null, S.app);
+      go.type = "button";
+      c.keycaps(["Enter ↵"], go);
+      sigma.classList.add("ls-target");
+      c.target = function () { return phase === 0 ? sigma : go; };
+      function press(k) {
+        if (cur.ok) return;
+        if (k === "sigma" && phase === 0) { phase = 1; Sound.select(); pressSigma(); sigma.classList.remove("ls-target"); go.classList.add("ls-target"); return; }
+        if (k === "enter" && phase === 1) { enter(); go.classList.remove("ls-target"); c.done(); return; }
+        c.miss(phase === 0 ? sigma : go);
+      }
+      sigma.addEventListener("click", function () { press("sigma"); });
+      go.addEventListener("click", function () { press("enter"); });
+      c.onKey(function (e) {
+        if (e.key === "Enter" && !e.ctrlKey && !e.altKey) { e.preventDefault(); press("enter"); }
+        /* ほんものの Excel と おなじ Alt＋Shift＋＝ でも Σ になる */
+        if (e.altKey && e.shiftKey && (e.key === "=" || e.key === "+" || e.code === "Minus")) { e.preventDefault(); press("sigma"); }
+      });
+    },
+
+    /* クイズ：ごうけいは？ */
+    sumQuiz: function (c) {
+      var S = c.sheet();
+      S.set("B1", "てん");
+      S.set("B2", 10); S.set("B3", 20); S.set("B4", 30);
+      S.range("B2", "B4").forEach(function (e) { e.classList.add("ls-ants"); });
+      S.set("B5", "?");
+      S.select("B5");
+      S.fx.textContent = "=SUM(B2:B4)";
+    }
+  };
+
+  function shuffleCopy(a) {
+    var b = a.slice();
+    for (var i = b.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = b[i]; b[i] = b[j]; b[j] = t; }
+    return b;
+  }
+
+  /* メモ帳の まどうぃんどう（💾 🖨️ ✂️ の ボタンつき） */
+  function memoApp(c) {
+    var win = el("div", "ls-win ls-memo", null, c.layer);
+    var wt = el("div", "ls-win-title", null, win);
+    el("span", null, "📝", wt);
+    el("span", "ls-win-x", "✕", wt);
+    var tools = el("div", "ls-memo-tools", null, win);
+    var btns = {};
+    ["💾", "🖨️", "✂️"].forEach(function (k) {
+      var b = el("button", "ls-memo-btn", k, tools);
+      b.type = "button";
+      btns[k] = b;
+    });
+    var text = el("div", "ls-memo-text", "", win);
+    return { win: win, text: text, btns: btns, close: wt.lastChild };
+  }
+
+  /* ほぞんの おはなし（saved=false：きえる／true：のこる） */
+  function saveStory(c, saved) {
+    var scr = c.monitor();
+    var app = memoApp(c);
+    var folder = c.folder("", 86, 40);
+    var file = c.file("📝", 86, 40);
+    var black = el("div", "ls-black", null, scr);
+    var face = el("div", "ls-face", "", c.stage);
+    var power = el("div", "ls-power", "⏻", c.stage);
+    function reset() {
+      app.win.classList.remove("hidden");
+      app.text.textContent = "";
+      file.classList.add("ls-gone");
+      file.classList.remove("ls-appear");
+      black.classList.remove("on");
+      face.textContent = "";
+      face.classList.remove("on");
+      app.btns["💾"].classList.remove("down");
+      power.classList.remove("down");
+    }
+    var list = [
+      [400, function () { app.text.textContent = "ね"; }],
+      [300, function () { app.text.textContent = "ねこ"; }],
+      [300, function () { app.text.textContent = "ねこ🐱"; Sound.select(); }]
+    ];
+    if (saved) {
+      list.push([700, function () { app.btns["💾"].classList.add("down"); Sound.select(); c.pop("💾", app.btns["💾"]); }]);
+      list.push([400, function () { file.classList.remove("ls-gone"); file.classList.add("ls-appear"); folder.classList.add("ls-bounce"); }]);
+      list.push([300, function () { folder.classList.remove("ls-bounce"); }]);
+    }
+    list.push([900, function () { power.classList.add("down"); Sound.select(); }]);
+    list.push([300, function () { black.classList.add("on"); }]);
+    list.push([1000, function () { black.classList.remove("on"); power.classList.remove("down"); app.text.textContent = ""; app.win.classList.add("hidden"); }]);
+    if (saved) {
+      list.push([600, function () { c.pop("👆👆", file); file.classList.add("sel"); }]);
+      list.push([500, function () { file.classList.remove("sel"); app.win.classList.remove("hidden"); app.text.textContent = "ねこ🐱"; }]);
+      list.push([300, function () { face.textContent = "😊"; face.classList.add("on"); Sound.heal(); }]);
+    } else {
+      list.push([600, function () { app.win.classList.remove("hidden"); app.text.textContent = ""; }]);
+      list.push([500, function () { face.textContent = "😱"; face.classList.add("on"); Sound.soft(); }]);
+    }
+    c.loop(reset, list, 1900);
+  }
+
+  /* =========================================================
+   * プレイヤー（1ステップずつ すすめる）
+   * ======================================================= */
+  function clearStep() {
+    if (!cur) return;
+    cur.timers.forEach(clearTimeout);
+    cur.timers = [];
+    cur.keys.forEach(function (h) { document.removeEventListener("keydown", h, true); });
+    cur.keys = [];
+    cur.token++;
+  }
+  function nudgeNext() {
+    var nb = document.getElementById("lesson-next");
+    if (nb && !nb.disabled) nb.classList.add("ls-pulse");
+  }
+  function stepDone() {
+    if (!cur || cur.ok) return;
+    cur.ok = true;
+    Sound.correct();
+    var stage = document.getElementById("lesson-stage");
+    var ok = el("div", "ls-ok", "⭕", stage);
+    ok.setAttribute("aria-label", "できた");
+    if (typeof Juice !== "undefined") Juice.sparkle(stage, { n: 14 });
+    stage.querySelectorAll(".ls-ghost").forEach(function (g) { g.remove(); });
+    var nb = document.getElementById("lesson-next");
+    nb.disabled = false;
+    nb.classList.add("ls-pulse");
+    try { nb.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  function renderDots() {
+    var box = document.getElementById("lesson-dots");
+    box.innerHTML = "";
+    cur.chap.steps.forEach(function (s, i) {
+      var d = el("span", "ls-dot ls-dot-" + s.kind + (i < cur.idx ? " past" : i === cur.idx ? " now" : ""), null, box);
+      d.title = String(i + 1);
+    });
+  }
+
+  var KIND_ICON = { see: "👀", "do": "✋", quiz: "❓" };
+  function renderStep() {
+    clearStep();
+    var step = cur.chap.steps[cur.idx];
+    cur.ok = step.kind === "see";
+    var stage = document.getElementById("lesson-stage");
+    stage.innerHTML = "";
+    stage.className = "lesson-stage ls-kind-" + step.kind;
+    renderDots();
+    var cap = document.getElementById("lesson-cap");
+    cap.innerHTML = "";
+    el("span", "ls-kind ls-kind-" + step.kind, KIND_ICON[step.kind], cap);
+    /* ひとことの 先頭に しるし（👀✋❓）と 同じ 絵文字が あれば 1つに する */
+    el("span", "ls-cap-text", String(step.cap).replace(new RegExp("^" + KIND_ICON[step.kind] + "\\s*"), ""), cap);
+    var choices = document.getElementById("lesson-choices");
+    choices.innerHTML = "";
+    choices.classList.add("hidden");
+    var prev = document.getElementById("lesson-prev");
+    var next = document.getElementById("lesson-next");
+    prev.disabled = cur.idx === 0;
+    next.disabled = !cur.ok;
+    next.classList.remove("ls-pulse");
+    next.textContent = cur.idx === cur.chap.steps.length - 1 ? "🏁" : "▶";
+    /* ✋ やってみる では、まえの ボタンに のこった フォーカスで キーが 横取りされないように */
+    if (step.kind === "do" && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+
+    var c = makeCtx(stage, step);
+    var scene = SCENES[step.scene] || SCENES.pic;
+    scene(c, step);
+    if (step.kind === "quiz") renderChoices(c, step, choices);
+    if (step.kind === "do") {
+      /* しばらく できなかったら、👆 が おてほんを 見せる（くりかえし） */
+      var idle = function () { if (!cur.ok) { c.hint(); c.after(7000, idle); } };
+      c.after(6000, idle);
+    }
+    if (voiceOn()) sayStep(step);
+  }
+
+  function renderChoices(c, step, box) {
+    box.classList.remove("hidden");
+    step.choices.forEach(function (ch, i) {
+      var b = el("button", "ls-choice", null, box);
+      b.type = "button";
+      if (ch.keys) c.keycaps(ch.keys, b, "big");
+      else if (ch.text != null) el("span", "ls-choice-text", ch.text, b);
+      else el("span", "ls-choice-pic", ch.pic, b);
+      if (ch.sub) el("span", "ls-choice-sub", ch.sub, b);
+      b.onclick = function () {
+        if (cur.ok) return;
+        if (i === step.a) {
+          b.classList.add("right");
+          box.querySelectorAll(".ls-choice").forEach(function (x) { if (x !== b) x.classList.add("dim"); });
+          stepDone();
+        } else {
+          b.classList.add("wrong");
+          b.disabled = true;
+          Sound.soft();
+          var x = el("span", "ls-choice-x", "✖", b);
+          x.setAttribute("aria-hidden", "true");
+        }
+      };
+    });
+  }
+
+  function go(delta) {
+    if (!cur) return;
+    stopSpeak();
+    if (delta > 0 && !cur.ok) return;
+    var n = cur.idx + delta;
+    if (n < 0) return;
+    if (n >= cur.chap.steps.length) { finish(); return; }
+    cur.idx = n;
+    renderStep();
+  }
+
+  /* ---------- クリア ---------- */
+  function finish() {
+    clearStep();
+    var chap = cur.chap, sub = cur.sub;
+    save.lessons = save.lessons || {};
+    var rec = save.lessons[chap.id];
+    var first = !(rec && rec.done);
+    save.lessons[chap.id] = { done: 1, at: (rec && rec.at) || Date.now(), clears: ((rec && rec.clears) || 0) + 1 };
+    var levelBefore = levelInfo(save.xp).level;
+    if (first) {
+      save.xp += LESSON_XP;
+      if (typeof addJobXp === "function") addJobXp(LESSON_XP);
+      save.medals = (save.medals || 0) + LESSON_MEDALS;
+    }
+    persist();
+    if (typeof syncNow === "function") syncNow();
+
+    var stage = document.getElementById("lesson-stage");
+    stage.innerHTML = "";
+    stage.className = "lesson-stage ls-kind-clear";
+    document.getElementById("lesson-dots").querySelectorAll(".ls-dot").forEach(function (d) { d.classList.add("past"); d.classList.remove("now"); });
+    var box = el("div", "ls-clear", null, stage);
+    el("div", "ls-clear-stamp", chap.icon, box);
+    el("div", "ls-clear-title", "クリア！", box);
+    var stars = el("div", "ls-clear-icons", null, box);
+    chap.steps.forEach(function (s) { el("span", null, s.kind === "quiz" ? "⭐" : s.kind === "do" ? "✋" : "👀", stars); });
+    if (first) el("div", "ls-clear-xp", "＋" + LESSON_XP + " EXP　🪙＋" + LESSON_MEDALS, box);
+    var cap = document.getElementById("lesson-cap");
+    cap.innerHTML = "";
+    el("span", "ls-cap-text", "🎉 " + chap.name, cap);
+    Sound.clear();
+    if (typeof Juice !== "undefined") Juice.confetti(40);
+    var levelAfter = levelInfo(save.xp).level;
+    if (levelAfter > levelBefore && typeof Juice !== "undefined") {
+      setTimeout(function () { Sound.levelup(); Juice.banner("⬆️", "レベルアップ！", "Lv " + levelAfter + " に なった！", "levelup", "levelup"); }, 900);
+    }
+    if (voiceOn()) speak("クリア！ よく できました。");
+
+    /* つぎの 行き先（ボタン） */
+    var choices = document.getElementById("lesson-choices");
+    choices.innerHTML = "";
+    choices.classList.remove("hidden");
+    var idx = sub.chapters.indexOf(chap);
+    var nextChap = sub.chapters[idx + 1];
+    function btn(label, fn, main) {
+      var b = el("button", "btn ls-after" + (main ? " ls-after-main" : ""), label, choices);
+      b.type = "button";
+      b.onclick = function () { Sound.select(); fn(); };
+      return b;
+    }
+    var mainBtn;
+    if (nextChap) mainBtn = btn("▶ " + nextChap.icon + " " + nextChap.name, function () { start(sub.key, nextChap.id); }, true);
+    else if (chap.next) mainBtn = btn(chap.next.label, function () { goNext(chap.next); }, true);
+    btn("🔁 もういちど", function () { start(sub.key, chap.id); });
+    btn("📜 " + sub.label, function () { openList(sub.key); });
+    document.getElementById("lesson-prev").disabled = true;
+    document.getElementById("lesson-next").disabled = true;
+    document.getElementById("lesson-next").classList.remove("ls-pulse");
+    if (mainBtn) try { mainBtn.focus({ preventScroll: true }); } catch (e) {}
+    cur = null;
+  }
+  /* さいごの しょうの あと：ほかの へや か、ほんばんの 対策項目へ */
+  function goNext(next) {
+    if (next.lesson) { openList(next.lesson); return; }
+    if (next.course) {
+      save.course = next.course;
+      persist();
+      if (typeof syncNow === "function") syncNow();
+      if (next.subject) openQuestList(next.subject); else openMenu();
+    }
+  }
+
+  /* ---------- しょうを はじめる ---------- */
+  function start(subKey, chapId) {
+    var sub = subjectDef(subKey);
+    var chap = sub && sub.chapters.filter(function (c) { return c.id === chapId; })[0];
+    if (!chap) return;
+    if (cur) clearStep();
+    cur = { sub: sub, chap: chap, idx: 0, ok: false, timers: [], keys: [], token: 1 };
+    lastSub = sub.key;
+    document.getElementById("lesson-title").textContent = chap.icon + " " + chap.name;
+    renderVoiceBtn();
+    show("screen-lesson");
+    renderStep();
+  }
+  function quit() {
+    var key = cur ? cur.sub.key : lastSub;
+    clearStep();
+    stopSpeak();
+    cur = null;
+    if (key) openList(key); else openMenu();
+  }
+
+  /* ---------- しょうの 一覧（クエスト一覧の画面を つかう） ---------- */
+  function openList(subKey) {
+    var sub = subjectDef(subKey);
+    if (!sub) { openMenu(); return; }
+    if (cur) { clearStep(); cur = null; }
+    stopSpeak();
+    $("#quests-title").textContent = sub.icon + " " + sub.label;
+    $("#quests-title").dataset.subject = "";
+    var box = $("#quest-list");
+    box.innerHTML = "";
+    var nextFound = false;
+    sub.chapters.forEach(function (chap, i) {
+      var open = unlocked(sub, i), done = isDone(chap);
+      var isNext = open && !done && !nextFound;
+      if (isNext) nextFound = true;
+      var div = el("div", "quest-card window lesson-card" + (open ? "" : " locked") + (done ? " is-done" : "") + (isNext ? " is-next" : ""), null, box);
+      el("div", "course-icon lesson-card-icon", open ? chap.icon : "🔒", div);
+      var info = el("div", "quest-info", null, div);
+      el("div", "quest-name", (i + 1) + ". " + chap.name, info);
+      el("div", "quest-desc lesson-card-desc", open ? chap.desc : "⬆ " + sub.chapters[i - 1].icon + " ✅", info);
+      var st = el("div", "quest-stars lesson-card-state", done ? "✅ クリア" : isNext ? "▶ つぎは ここ！" : "", info);
+      if (!st.textContent) st.remove();
+      /* ステップの かず（👀✋❓ の ならび）で、どんな しょうか 絵で わかるように */
+      if (open) {
+        var kinds = el("div", "lesson-card-kinds", null, info);
+        chap.steps.forEach(function (s) { el("span", "ls-dot ls-dot-" + s.kind + (done ? " past" : ""), null, kinds); });
+      }
+      if (open) {
+        div.tabIndex = 0;
+        div.setAttribute("role", "button");
+        div.onclick = function () { Sound.select(); start(sub.key, chap.id); };
+      }
+    });
+    if (typeof enableCardKeys === "function") enableCardKeys();
+    show("screen-quests");
+    var focus = box.querySelector(".is-next") || box.querySelector(".lesson-card:not(.locked)");
+    if (focus) try { focus.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  /* メニューの へやボタン（courses.js の menu の "lesson:<へやの key>"） */
+  function menuButton(key) {
+    var btn = $("#menu-lesson-" + key);
+    var sub = subjectDef(key);
+    if (!sub) return null;
+    if (!btn) {
+      btn = el("button", "btn menu-btn menu-subject menu-lesson");
+      btn.id = "menu-lesson-" + key;
+      el("span", "menu-icon", sub.icon, btn);
+      el("span", "menu-lesson-label", sub.label, btn);
+      el("span", "menu-record menu-lesson-prog", "", btn);
+      btn.onclick = function () { Sound.select(); openList(key); };
+    }
+    var n = doneCount(sub), all = sub.chapters.length;
+    btn.querySelector(".menu-lesson-prog").textContent = n >= all ? "✅" : n + " / " + all;
+    return btn;
+  }
+
+  function init() {
+    document.getElementById("lesson-prev").onclick = function () { Sound.select(); go(-1); };
+    document.getElementById("lesson-next").onclick = function () { Sound.select(); go(1); };
+    document.getElementById("lesson-quit").onclick = function () { Sound.select(); quit(); };
+    document.getElementById("lesson-voice").onclick = function () {
+      save.lessonVoice = !save.lessonVoice;
+      persist();
+      renderVoiceBtn();
+      if (save.lessonVoice && cur) sayStep(cur.chap.steps[cur.idx]);
+      else stopSpeak();
+    };
+    /* ひとことを おすと、もういちど よむ */
+    document.getElementById("lesson-cap").onclick = function () { if (cur) sayStep(cur.chap.steps[cur.idx]); };
+    /* ← → で もどる・すすむ（Enter・スペースは「やってみる」で つかうので つかわない） */
+    document.addEventListener("keydown", function (e) {
+      if (!cur || !$("#screen-lesson").classList.contains("active")) return;
+      var tag = (e.target && e.target.tagName) || "";
+      if (tag === "INPUT") return;
+      if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
+      else if (e.key === "Escape") { e.preventDefault(); quit(); }
+    });
+    renderVoiceBtn();
+  }
+
+  return {
+    subjects: subjects, subjectDef: subjectDef, isDone: isDone, doneCount: doneCount,
+    openList: openList, start: start, menuButton: menuButton, init: init,
+    hasContent: function (course) {
+      return (course.lessons || []).some(function (s) { return s.chapters.length > 0; });
+    },
+    totalCount: function (course) {
+      var n = 0, d = 0;
+      (course.lessons || []).forEach(function (s) { n += s.chapters.length; d += doneCount(s); });
+      return { done: d, all: n };
+    }
+  };
+})();
