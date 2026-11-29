@@ -5,6 +5,8 @@
  *
  * 音のモード（右下のボタンで切りかえ）:
  *   "all" … 効果音＋BGM ／ "se" … 効果音だけ ／ "off" … 無音
+ *
+ * BGM（v3.11〜）：menu（時間帯で 編曲が 変わる）/ battle / boss / maze / gacha / gachaRoll。くわしくは 下の「BGM」の 節。
  * ========================================================= */
 
 var Sound = (function () {
@@ -108,9 +110,19 @@ var Sound = (function () {
   }
 
   /* =======================================================
-   * BGM（ステップシーケンサー）
+   * BGM（ステップシーケンサー）  v3.11〜：「だれも いない 世界」に 合わせて 全曲 作り直し
+   *
    * 1小節=16ステップ。メロディは文字列で書く（"-"=のばす ／ "."=休み）。
-   * ベースと分散和音は、小節ごとの和音から自動で作る。
+   * 曲は いくつかの「部」（sections。ふつうは A・B の 2つ、8小節ずつ）から できていて、form の 順に くり返す。
+   * ベース・分散和音・パッド（和音の ひびき）は、小節ごとの和音から自動で作る。
+   *
+   * 音色（lead に 書く 名前）:
+   *   "pulse12" / "pulse25" … 細い／ふつうの パルス波（明るい）   "lead2" … 2つ 重ねて 少し ずらした やわらかい 音
+   *   "bell" … オルゴール風（すぐ 小さく なって 余韻が のこる）   "saw" … のこぎり波（重い）
+   * echo（0〜1）: メロディに かける こだまの 量。cutoff（Hz）: 全体の こもり具合（小さいほど こもる）。
+   * arp: "up"（8分で 上下）/ "slow"（4分で ゆっくり）/ "roll"（16分で かけ上がる）/ "off"
+   * drums: 16ステップの 文字列。k=キック s=スネア h=ハイハット o=ひらいた ハイハット .=なし
+   * variants: 時間帯（dawn / dusk / night）ごとに 上書きする 値（メニューの 曲で 使う）。
    * ===================================================== */
   var NOTE_INDEX = { C: 0, "C#": 1, D: 2, "D#": 3, E: 4, F: 5, "F#": 6, G: 7, "G#": 8, A: 9, "A#": 10, B: 11 };
   function midi(name) {
@@ -119,133 +131,362 @@ var Sound = (function () {
   }
   function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
 
+  var NO_DRUMS = ". . . . . . . . . . . . . . . .";
+
   /* 和音: [根音, "M"|"m"] */
   var THEMES = {
-    /* マップ・タイトル：ゆったり明るい旅立ち（ハ長調） */
+    /* タイトル・メニュー：だれも いない 町の、しずかで あたたかい 曲（ニ長調）。時間帯で 編曲が 変わる */
     menu: {
-      bpm: 104, leadVol: 0.045, arpVol: 0.018, bassVol: 0.06, drumVol: 0.5,
-      chords: [["C3", "M"], ["A2", "m"], ["F2", "M"], ["G2", "M"], ["C3", "M"], ["A2", "m"], ["F2", "M"], ["G2", "M"]],
-      lead: [
-        "E5 - G5 - C6 - - - B5 - G5 - E5 - G5 -",
-        "A5 - - - E5 - C5 - D5 - E5 - A4 - - -",
-        "F5 - A5 - C6 - - - A5 - F5 - A5 - C6 -",
-        "D6 - - - B5 - G5 - A5 - B5 - D6 - - -",
-        "E6 - - - C6 - G5 - E5 - G5 - C6 - - -",
-        "C6 - A5 - E5 - A5 - C6 - B5 - A5 - - -",
-        "A5 - - - F5 - A5 - G5 - F5 - E5 - D5 -",
-        "G5 - - - D5 - G5 - B5 - - - G5 - . -"
+      bpm: 84, gain: 0.6, lead: "lead2", leadVol: 0.05, arp: "slow", arpVol: 0.014, bassVol: 0.05, padVol: 0.03, drumVol: 0.35, echo: 0.35, cutoff: 3800,
+      bass: [0, 8],
+      sections: [
+        { chords: [["G2", "M"], ["D3", "M"], ["E2", "m"], ["A2", "M"], ["G2", "M"], ["D3", "M"], ["E2", "m"], ["A2", "M"]],
+          drums: NO_DRUMS,
+          lead: [
+            "B4 - - - D5 - - - G5 - - - F#5 - D5 -",
+            "A4 - - - - - - - F#4 - A4 - D5 - - -",
+            "E5 - - - G5 - - - B5 - - - A5 - G5 -",
+            "E5 - - - - - - - C#5 - E5 - A4 - - -",
+            "B4 - - - D5 - - - G5 - - - A5 - B5 -",
+            "A5 - - - - - F#5 - D5 - - - F#5 - - -",
+            "G5 - - - E5 - - - B4 - - - E5 - - -",
+            "C#5 - - - E5 - - - A4 - - - . - - -"
+          ] },
+        { chords: [["B2", "m"], ["G2", "M"], ["D3", "M"], ["A2", "M"], ["B2", "m"], ["G2", "M"], ["E2", "m"], ["A2", "M"]],
+          drums: NO_DRUMS,
+          lead: [
+            "F#5 - - - - - D5 - B4 - - - D5 - F#5 -",
+            "G5 - - - - - D5 - B4 - - - - - - -",
+            "A5 - - - - - F#5 - D5 - - - F#5 - A5 -",
+            "B5 - A5 - - - E5 - C#5 - - - - - - -",
+            "D6 - - - - - B5 - F#5 - - - B5 - - -",
+            "D6 - B5 - - - G5 - D5 - - - G5 - - -",
+            "E5 - - - G5 - - - B5 - - - A5 - G5 -",
+            "A5 - - - - - E5 - C#5 - - - . - - -"
+          ] }
       ],
-      drums: "k . . . h . . . k . . . h . h .",
-      bass: [0, 6, 8, 14]
+      variants: {
+        /* 朝：明るく 軽い。小さな ハイハットが 歩く */
+        dawn: { bpm: 96, gain: 0.8, lead: "pulse25", leadVol: 0.042, arp: "up", arpVol: 0.014, padVol: 0.02, echo: 0.25, cutoff: 6000, drums: ". . . . h . . . . . . . h . h ." },
+        /* 夕：ゆったり。和音の ひびきを 厚く */
+        dusk: { bpm: 84, lead: "lead2", padVol: 0.036, echo: 0.35, cutoff: 3800 },
+        /* 夜：しずかな オルゴール。こだまを 多く */
+        night: { bpm: 72, lead: "bell", leadVol: 0.07, arp: "slow", arpVol: 0.01, padVol: 0.028, echo: 0.5, cutoff: 3000 }
+      }
     },
-    /* 通常バトル：前のめりで軽快（イ短調） */
+    /* 通常バトル：しずけさの 中の 小さな ぼうけん。前へ 進む 軽さ（ホ短調） */
     battle: {
-      bpm: 152, leadVol: 0.05, arpVol: 0.02, bassVol: 0.07, drumVol: 0.8,
-      chords: [["A2", "m"], ["F2", "M"], ["G2", "M"], ["A2", "m"], ["A2", "m"], ["F2", "M"], ["G2", "M"], ["E2", "M"]],
-      lead: [
-        "A5 - A5 C6 - A5 - E5 - - A5 - C6 - E6 -",
-        "F6 - - E6 - C6 - A5 - - C6 - A5 - F5 -",
-        "G5 - G5 B5 - D6 - G6 - - F6 - D6 - B5 -",
-        "C6 - - A5 - - E5 - A5 - - - . - - -",
-        "E6 - E6 D6 - C6 - A5 - - C6 - D6 - E6 -",
-        "F6 - - A6 - F6 - C6 - - F6 - E6 - C6 -",
-        "D6 - D6 E6 - D6 - B5 - - G5 - B5 - D6 -",
-        "E6 - - - G#5 - B5 - E6 - G#6 - B6 - - -"
-      ],
-      drums: "k . h . s . h . k k h . s . h h",
-      bass: [0, 2, 4, 6, 8, 10, 12, 14]
+      bpm: 138, gain: 0.75, lead: "pulse25", leadVol: 0.046, arp: "up", arpVol: 0.016, bassVol: 0.07, padVol: 0.014, drumVol: 0.75, echo: 0.2, cutoff: 7000,
+      bass: [0, 2, 4, 6, 8, 10, 12, 14],
+      sections: [
+        { chords: [["E2", "m"], ["C2", "M"], ["G2", "M"], ["D2", "M"], ["E2", "m"], ["C2", "M"], ["D2", "M"], ["B1", "M"]],
+          drums: "k . h . s . h . k k h . s . h h",
+          lead: [
+            "E5 - G5 - B5 - - A5 - G5 - E5 G5 - B5 -",
+            "C6 - - B5 - G5 - E5 - - G5 - C6 - - -",
+            "D6 - B5 - G5 - - B5 - D6 - G6 - - F#6 -",
+            "A5 - - F#5 - D5 - F#5 A5 - - - . - - -",
+            "E5 - G5 - B5 - - E6 - D6 - B5 G5 - B5 -",
+            "C6 - - E6 - G6 - E6 - - C6 - G5 - - -",
+            "F#6 - D6 - A5 - - D6 - F#6 - A6 - - G6 -",
+            "F#6 - - D#6 - B5 - D#6 F#6 - - - B5 - - -"
+          ] },
+        { chords: [["C2", "M"], ["D2", "M"], ["E2", "m"], ["E2", "m"], ["C2", "M"], ["D2", "M"], ["B1", "M"], ["B1", "M"]],
+          drums: "k . h . s . h . k . h . s . h .",
+          lead: [
+            "G5 - - - E5 - G5 - C6 - - - B5 - G5 -",
+            "A5 - - - F#5 - A5 - D6 - - - C6 - A5 -",
+            "B5 - - - G5 - B5 - E6 - - - D6 - B5 -",
+            "G5 - - - E5 - - - B4 - - - E5 - - -",
+            "G5 - - - E5 - G5 - C6 - - - E6 - C6 -",
+            "A5 - - - F#5 - A5 - D6 - - - F#6 - D6 -",
+            "B5 - D#6 - F#6 - - - D#6 - B5 - F#5 - - -",
+            "B5 - - - . - - - B5 - D#6 - F#6 - B6 -"
+          ] }
+      ]
     },
-    /* ボス：重くて速い（ニ短調） */
+    /* ボス・まおうの城：重くて 速い（ハ短調） */
     boss: {
-      bpm: 168, leadVol: 0.05, arpVol: 0.022, bassVol: 0.08, drumVol: 0.9, leadType: "sawtooth",
-      chords: [["D2", "m"], ["D2", "m"], ["A#1", "M"], ["C2", "M"], ["D2", "m"], ["D2", "m"], ["G2", "m"], ["A2", "M"]],
-      lead: [
-        "D5 - D5 - F5 - D5 - A5 - - G5 - F5 - E5",
-        "D5 - D5 - F5 - A5 - D6 - - - C6 - A5 -",
-        "A#5 - A#5 - D6 - A#5 - F6 - - D6 - A#5 - F5",
-        "C6 - C6 - E6 - G6 - E6 - - C6 - G5 - E5",
-        "D6 - - A5 - - F5 - D6 - - A5 - - F5 -",
-        "D6 - E6 - F6 - E6 - D6 - A5 - F5 - A5 -",
-        "G5 - A#5 - D6 - G6 - - - F6 - D6 - A#5 -",
-        "A5 - C#6 - E6 - A6 - - - G6 - E6 - C#6 -"
-      ],
-      drums: "k . h k s . h . k k h k s . s s",
-      bass: [0, 2, 3, 4, 6, 8, 10, 11, 12, 14]
+      bpm: 160, gain: 0.62, lead: "saw", leadVol: 0.05, arp: "up", arpVol: 0.02, bassVol: 0.085, padVol: 0.016, drumVol: 0.95, echo: 0.15, cutoff: 6500,
+      bass: [0, 2, 3, 4, 6, 8, 10, 11, 12, 14],
+      sections: [
+        { chords: [["C2", "m"], ["C2", "m"], ["G#1", "M"], ["A#1", "M"], ["C2", "m"], ["C2", "m"], ["F2", "m"], ["G2", "M"]],
+          drums: "k . h k s . h . k k h k s . s s",
+          lead: [
+            "C5 - C5 - D#5 - C5 - G5 - - F5 - D#5 - D5",
+            "C5 - C5 - D#5 - G5 - C6 - - - A#5 - G5 -",
+            "G#5 - G#5 - C6 - G#5 - D#6 - - C6 - G#5 - D#5",
+            "A#5 - A#5 - D6 - F6 - D6 - - A#5 - F5 - D5",
+            "C6 - - G5 - - D#5 - C6 - - G5 - - D#5 -",
+            "C6 - D6 - D#6 - D6 - C6 - G5 - D#5 - G5 -",
+            "F5 - G#5 - C6 - F6 - - - D#6 - C6 - G#5 -",
+            "G5 - B5 - D6 - G6 - - - F6 - D6 - B5 -"
+          ] },
+        { chords: [["G#1", "M"], ["A#1", "M"], ["C2", "m"], ["C2", "m"], ["G#1", "M"], ["A#1", "M"], ["G2", "M"], ["G2", "M"]],
+          drums: "k . . k s . . k k . k . s . s s",
+          lead: [
+            "D#6 - - - C6 - G#5 - D#6 - - - C6 - G#5 -",
+            "F6 - - - D6 - A#5 - F6 - - - D6 - A#5 -",
+            "G6 - - - D#6 - C6 - G6 - F6 - D#6 - D6 -",
+            "C6 - - - - - G5 - D#5 - G5 - C6 - - -",
+            "D#6 - - - C6 - G#5 - C6 - D#6 - G#6 - - -",
+            "F6 - - - D6 - A#5 - D6 - F6 - A#6 - - -",
+            "G6 - - F6 - - D6 - B5 - - D6 - - G5 -",
+            "G5 - B5 - D6 - G6 - B6 - - - . - - -"
+          ] }
+      ]
     },
-    /* むげんの めいきゅう：ふしぎで止まらない分散和音（ホ短調） */
+    /* むげんの めいきゅう：止まらない 分散和音。ふしぎで 終わりが 見えない（イ短調） */
     maze: {
-      bpm: 136, leadVol: 0.045, arpVol: 0.016, bassVol: 0.07, drumVol: 0.7,
-      chords: [["E2", "m"], ["C2", "M"], ["D2", "M"], ["B1", "M"], ["E2", "m"], ["C2", "M"], ["D2", "M"], ["B1", "M"]],
-      lead: [
-        "E5 - B5 - G5 - B5 - E6 - B5 - G5 - B5 -",
-        "E5 - C6 - G5 - C6 - E6 - C6 - G5 - C6 -",
-        "F#5 - D6 - A5 - D6 - F#6 - D6 - A5 - D6 -",
-        "F#5 - B5 - D#6 - B5 - F#6 - - - D#6 - B5 -",
-        "G6 - - - E6 - B5 - G5 - B5 - E6 - - -",
-        "G6 - - - E6 - C6 - G5 - C6 - E6 - - -",
-        "A6 - - - F#6 - D6 - A5 - D6 - F#6 - A6 -",
-        "B6 - - - F#6 - D#6 - B5 - - - . - - -"
-      ],
-      drums: "k . h . . . h . k . h . s . h .",
-      bass: [0, 4, 8, 10, 12]
+      bpm: 126, gain: 0.55, lead: "bell", leadVol: 0.062, arp: "slow", arpVol: 0.012, bassVol: 0.07, padVol: 0.026, drumVol: 0.6, echo: 0.45, cutoff: 4500,
+      bass: [0, 6, 8, 14],
+      sections: [
+        { chords: [["A2", "m"], ["F2", "M"], ["D2", "m"], ["E2", "M"], ["A2", "m"], ["F2", "M"], ["D2", "m"], ["E2", "M"]],
+          drums: "k . . . . . h . k . . . s . h .",
+          lead: [
+            "A4 - E5 - C5 - E5 - A5 - E5 - C5 - E5 -",
+            "A4 - F5 - C5 - F5 - A5 - F5 - C5 - F5 -",
+            "A4 - F5 - D5 - F5 - A5 - F5 - D5 - F5 -",
+            "G#4 - E5 - B4 - E5 - G#5 - - - E5 - B4 -",
+            "C6 - - - A5 - E5 - C5 - E5 - A5 - - -",
+            "C6 - - - A5 - F5 - C5 - F5 - A5 - - -",
+            "D6 - - - A5 - F5 - D5 - F5 - A5 - D6 -",
+            "E6 - - - B5 - G#5 - E5 - - - . - - -"
+          ] },
+        { chords: [["F2", "M"], ["G2", "M"], ["A2", "m"], ["A2", "m"], ["F2", "M"], ["G2", "M"], ["E2", "M"], ["E2", "M"]],
+          drums: "k . . . h . . . k . h . s . h .",
+          lead: [
+            "F5 - A5 - C6 - A5 - F5 - A5 - C6 - F6 -",
+            "G5 - B5 - D6 - B5 - G5 - B5 - D6 - G6 -",
+            "A5 - C6 - E6 - C6 - A5 - C6 - E6 - A6 -",
+            "E6 - - - C6 - - - A5 - - - E5 - - -",
+            "F6 - - - C6 - A5 - F5 - A5 - C6 - - -",
+            "G6 - - - D6 - B5 - G5 - B5 - D6 - - -",
+            "G#5 - B5 - E6 - B5 - G#5 - B5 - E6 - G#6 -",
+            "B6 - - - G#6 - E6 - B5 - - - . - - -"
+          ] }
+      ]
+    },
+    /* まなびガチャ：わくわく する、はずむ 曲（ハ長調） */
+    gacha: {
+      bpm: 124, gain: 0.75, lead: "pulse12", leadVol: 0.044, arp: "up", arpVol: 0.016, bassVol: 0.065, padVol: 0.014, drumVol: 0.7, echo: 0.22, cutoff: 7500,
+      bass: [0, 3, 6, 8, 11, 14],
+      sections: [
+        { chords: [["C3", "M"], ["A2", "m"], ["F2", "M"], ["G2", "M"], ["C3", "M"], ["A2", "m"], ["D2", "m"], ["G2", "M"]],
+          drums: "k . h . s . h h k . h . s . h .",
+          lead: [
+            "E5 - G5 - C6 - G5 - E5 - G5 - C6 - . -",
+            "E5 - A5 - C6 - A5 - E6 - - - C6 - A5 -",
+            "F5 - A5 - C6 - A5 - F5 - A5 - C6 - . -",
+            "D5 - G5 - B5 - D6 - - - B5 - G5 - - -",
+            "E6 - - C6 - - G5 - E6 - - C6 - - G5 -",
+            "E6 - - C6 - - A5 - C6 - E6 - A6 - - -",
+            "F6 - - D6 - - A5 - D6 - F6 - A6 - - -",
+            "G6 - - D6 - B5 - G5 - - B5 - D6 - - -"
+          ] },
+        { chords: [["F2", "M"], ["G2", "M"], ["E2", "m"], ["A2", "m"], ["F2", "M"], ["G2", "M"], ["C3", "M"], ["C3", "M"]],
+          drums: "k . h . s . h . k k h . s . h h",
+          lead: [
+            "A5 - - - C6 - F6 - - - E6 - C6 - - -",
+            "B5 - - - D6 - G6 - - - F6 - D6 - - -",
+            "G5 - - - B5 - E6 - - - D6 - B5 - - -",
+            "A5 - - - C6 - E6 - - - - - C6 - A5 -",
+            "A5 - C6 - F6 - - - C6 - F6 - A6 - - -",
+            "B5 - D6 - G6 - - - D6 - G6 - B6 - - -",
+            "C7 - - G6 - - E6 - C6 - - E6 - - G6 -",
+            "C7 - - - G6 - E6 - C6 - - - . - - -"
+          ] }
+      ]
+    },
+    /* ガチャを 引いている あいだ：短い くり返しで、1小節ごとに 上へ せり上がる */
+    gachaRoll: {
+      bpm: 150, gain: 0.7, lead: "pulse25", leadVol: 0.04, arp: "roll", arpVol: 0.014, bassVol: 0.07, padVol: 0, drumVol: 0.8, echo: 0.18, cutoff: 7000,
+      bass: [0, 2, 4, 6, 8, 10, 12, 14], chromatic: true,
+      sections: [
+        { chords: [["A2", "m"], ["A#2", "M"], ["C3", "M"], ["D3", "M"]],
+          drums: "k h k h s h k h k h k h s s s s",
+          lead: [
+            "A5 - C6 - E6 - C6 - A5 - C6 - E6 - A6 -",
+            "A#5 - D6 - F6 - D6 - A#5 - D6 - F6 - A#6 -",
+            "C6 - E6 - G6 - E6 - C6 - E6 - G6 - C7 -",
+            "D6 - F#6 - A6 - F#6 - D6 - F#6 - A6 - D7 -"
+          ] }
+      ]
     }
   };
 
-  /* メロディの文字列を「どのステップで・どの高さを・何ステップ鳴らすか」に直す */
-  function compile(theme) {
-    if (theme.events) return;
-    var ev = [];
-    var step = 0;
-    theme.lead.forEach(function (bar) {
-      var toks = bar.split(" ");
-      var cur = null;
-      toks.forEach(function (tk) {
-        if (tk === "-") { if (cur) cur.len++; }
-        else if (tk === ".") { cur = null; }
-        else { cur = { step: step, m: midi(tk), len: 1 }; ev.push(cur); }
-        step++;
+  /* 曲を「小節の 並び」に 直す（メロディは どのステップで・どの高さを・何ステップ鳴らすか）。
+   * variant（時間帯）が あれば、その 値で 上書きした 曲を 作る。 */
+  var compiled = {};
+  function compile(name, variant) {
+    var key = name + (variant ? "/" + variant : "");
+    if (compiled[key]) return compiled[key];
+    var src = THEMES[name];
+    if (!src) return null;
+    var th = {}, k, v = (src.variants && src.variants[variant]) || {};
+    for (k in src) th[k] = src[k];
+    for (k in v) th[k] = v[k];
+    th.key = key;
+    th.bars = [];
+    (src.form || src.sections.map(function (s, i) { return i; })).forEach(function (si) {
+      var sec = src.sections[si];
+      sec.lead.forEach(function (bar, bi) {
+        var events = {}, cur = null;
+        bar.split(" ").forEach(function (tk, step) {
+          if (tk === "-") { if (cur) cur.len++; }
+          else if (tk === ".") { cur = null; }
+          else { cur = { m: midi(tk), len: 1 }; events[step] = cur; }
+        });
+        th.bars.push({ chord: sec.chords[bi % sec.chords.length], events: events, drums: (v.drums || sec.drums || NO_DRUMS).split(" ") });
       });
     });
-    theme.total = theme.lead.length * 16;
-    theme.events = {};
-    ev.forEach(function (e) { theme.events[e.step] = e; });
-    theme.drumSteps = theme.drums.split(" ");
+    th.total = th.bars.length * 16;
+    return (compiled[key] = th);
+  }
+
+  /* ---------- 音の 通り道（曲ごとの こもり具合・こだま） ---------- */
+  var A = null;        // いま 音を 予約している AudioContext（ふだんは ctx。書き出しの ときだけ 別の もの）
+  var noiseA = null;   // A 用の ノイズ
+  var waves = {};
+  function makeBus(ac, out) {
+    var bus = { ac: ac };
+    bus.lp = ac.createBiquadFilter(); bus.lp.type = "lowpass"; bus.lp.frequency.value = 6000; bus.lp.Q.value = 0.3;
+    bus.dry = ac.createGain(); bus.dry.connect(bus.lp); bus.lp.connect(out);
+    bus.lead = ac.createGain(); bus.lead.connect(bus.dry);
+    bus.send = ac.createGain(); bus.send.gain.value = 0.2;
+    bus.delay = ac.createDelay(1.5); bus.delay.delayTime.value = 0.3;
+    bus.fb = ac.createGain(); bus.fb.gain.value = 0.36;
+    bus.damp = ac.createBiquadFilter(); bus.damp.type = "lowpass"; bus.damp.frequency.value = 2600;
+    bus.lead.connect(bus.send); bus.send.connect(bus.delay); bus.delay.connect(bus.damp);
+    bus.damp.connect(bus.fb); bus.fb.connect(bus.delay); bus.damp.connect(bus.dry);
+    return bus;
+  }
+  function tuneBus(bus, theme, stepDur) {
+    var t = bus.ac.currentTime;
+    bus.lp.frequency.setValueAtTime(theme.cutoff || 6000, t);
+    bus.send.gain.setValueAtTime(theme.echo || 0, t);
+    bus.dry.gain.setValueAtTime(theme.gain || 1, t);   // 曲ごとの 音量（むかしの 曲と 同じくらいの 大きさに そろえる）
+    bus.delay.delayTime.setValueAtTime(Math.min(1.4, stepDur * 3), t);   // 付点8分の こだま
+  }
+
+  /* はばを 変えられる パルス波（duty：0.5 で 矩形波、小さいほど 細く 明るい） */
+  function pulseWave(duty) {
+    var k = "p" + duty;
+    if (waves[k] && waves[k].ac === A) return waves[k].w;
+    var n = 32, re = new Float32Array(n), im = new Float32Array(n);
+    for (var i = 1; i < n; i++) im[i] = (2 / (i * Math.PI)) * Math.sin(i * Math.PI * duty);
+    waves[k] = { ac: A, w: A.createPeriodicWave(re, im) };
+    return waves[k].w;
+  }
+  function osc(dest, freq, t, dur, vol, o) {
+    var os = A.createOscillator(), g = A.createGain();
+    if (o.duty) os.setPeriodicWave(pulseWave(o.duty)); else os.type = o.type || "sine";
+    os.frequency.setValueAtTime(freq, t);
+    if (o.detune) os.detune.setValueAtTime(o.detune, t);
+    g.gain.value = 0;
+    g.gain.setValueAtTime(0.0001, t);
+    if (o.decay) {                                   // ベル：すぐ 鳴って、ゆっくり 消える
+      g.gain.linearRampToValueAtTime(vol, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + o.decay);
+      dur = o.decay;
+    } else {
+      var a = Math.min(o.attack || 0.006, dur * 0.4), r = Math.min(o.release || 0.04, dur * 0.4);
+      g.gain.linearRampToValueAtTime(vol, t + a);
+      g.gain.linearRampToValueAtTime(vol * (o.sustain || 0.65), Math.max(t + a + 0.001, t + dur - r));
+      g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    }
+    if (o.lp) { var f = A.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = o.lp; os.connect(f); f.connect(g); } else os.connect(g);
+    g.connect(dest);
+    os.start(t); os.stop(t + dur + 0.03);
+  }
+  /* 音色ごとの 1音 */
+  function voice(kind, dest, freq, t, dur, vol) {
+    if (kind === "bell") {
+      var d = Math.max(0.9, dur * 1.3);
+      osc(dest, freq, t, d, vol, { decay: d });
+      osc(dest, freq * 2, t, d, vol * 0.3, { decay: d * 0.6 });
+      osc(dest, freq * 3, t, d, vol * 0.1, { decay: d * 0.3 });
+    } else if (kind === "lead2") {
+      osc(dest, freq, t, dur, vol * 0.6, { duty: 0.25, detune: -7, attack: 0.02, release: 0.08, lp: 3200 });
+      osc(dest, freq, t, dur, vol * 0.6, { type: "triangle", detune: 7, attack: 0.02, release: 0.08 });
+    } else if (kind === "saw") {
+      osc(dest, freq, t, dur, vol, { type: "sawtooth", lp: 2600, sustain: 0.75 });
+      osc(dest, freq / 2, t, dur, vol * 0.5, { duty: 0.5, lp: 1200, sustain: 0.75 });
+    } else if (kind === "pad") {
+      osc(dest, freq, t, dur, vol, { type: "triangle", detune: -6, attack: dur * 0.3, release: dur * 0.3, sustain: 0.9 });
+      osc(dest, freq, t, dur, vol, { type: "sine", detune: 6, attack: dur * 0.3, release: dur * 0.3, sustain: 0.9 });
+    } else if (kind === "tri") {
+      osc(dest, freq, t, dur, vol, { type: "triangle", sustain: 0.8 });
+    } else {
+      osc(dest, freq, t, dur, vol, { duty: kind === "pulse12" ? 0.125 : kind === "square" ? 0.5 : 0.25 });
+    }
+  }
+  function drumNoise(dest, t, dur, vol, hp) {
+    var src = A.createBufferSource(), g = A.createGain(), f = A.createBiquadFilter();
+    src.buffer = noiseA;
+    g.gain.value = 0; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    f.type = "highpass"; f.frequency.value = hp;
+    src.connect(f); f.connect(g); g.connect(dest);
+    src.start(t, Math.random() * 0.5, dur + 0.02);
+  }
+  function drum(dest, d, t, vol) {
+    if (d === "k") {
+      var os = A.createOscillator(), g = A.createGain();
+      os.type = "sine"; os.frequency.setValueAtTime(150, t); os.frequency.exponentialRampToValueAtTime(42, t + 0.13);
+      g.gain.value = 0; g.gain.setValueAtTime(0.2 * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      os.connect(g); g.connect(dest); os.start(t); os.stop(t + 0.2);
+    } else if (d === "s") {
+      drumNoise(dest, t, 0.12, 0.07 * vol, 1500);
+      osc(dest, 190, t, 0.07, 0.05 * vol, { type: "triangle" });
+    } else if (d === "h") drumNoise(dest, t, 0.035, 0.03 * vol, 7000);
+    else if (d === "o") drumNoise(dest, t, 0.14, 0.028 * vol, 6000);
   }
 
   var bgm = { want: null, name: null, theme: null, step: 0, next: 0, timer: null, tempo: 1 };
+  var liveBus = null;
 
-  function scheduleStep(theme, step, t, stepDur) {
-    var bar = (step / 16) | 0, s = step % 16;
-    var chord = theme.chords[bar % theme.chords.length];
-    var root = midi(chord[0]);
-    var third = root + (chord[1] === "m" ? 3 : 4), fifth = root + 7;
+  function scheduleStep(theme, step, t, stepDur, bus) {
+    var bar = theme.bars[(step / 16) | 0], s = step % 16;
+    var root = midi(bar.chord[0]);
+    var third = root + (bar.chord[1] === "m" ? 3 : 4), fifth = root + 7;
 
-    var e = theme.events[step];
-    if (e) tone(bgmGain, hz(e.m), t, stepDur * e.len * 0.95, theme.leadType || "square", theme.leadVol);
+    var e = bar.events[s];
+    if (e) voice(theme.lead || "pulse25", bus.lead, hz(e.m), t, stepDur * e.len * 0.95, theme.leadVol);
 
+    if (s === 0 && theme.padVol) {
+      [root + 12, third + 12, fifth + 12].forEach(function (m) { voice("pad", bus.dry, hz(m), t, stepDur * 16, theme.padVol); });
+    }
     if (theme.bass.indexOf(s) >= 0) {
-      var bn = (s === 8 || s === 10) ? fifth : root;
-      tone(bgmGain, hz(bn), t, stepDur * 1.8, "triangle", theme.bassVol);
+      voice("tri", bus.dry, hz((s === 8 || s === 10) ? fifth : root), t, stepDur * 1.8, theme.bassVol);
     }
-    if (s % 2 === 0) {
-      var arp = [root, third, fifth, third][(s / 2) % 4] + 24;
-      tone(bgmGain, hz(arp), t, stepDur * 1.2, "square", theme.arpVol);
-    }
-    var d = theme.drumSteps[s];
-    if (d === "k") tone(bgmGain, 150, t, 0.12, "sine", 0.16 * theme.drumVol, 45);
-    else if (d === "s") noise(bgmGain, t, 0.11, 0.07 * theme.drumVol, 1400);
-    else if (d === "h") noise(bgmGain, t, 0.035, 0.03 * theme.drumVol, 6000);
+    var arp = theme.arp || "off";
+    if (arp === "up" && s % 2 === 0) voice("square", bus.dry, hz([root, third, fifth, third][(s / 2) % 4] + 24), t, stepDur * 1.2, theme.arpVol);
+    else if (arp === "slow" && s % 4 === 0) voice("bell", bus.lead, hz([root, fifth, third, fifth][s / 4] + 24), t, stepDur * 3.5, theme.arpVol);
+    else if (arp === "roll") voice("square", bus.dry, hz([root, third, fifth, root + 12][s % 4] + 24), t, stepDur * 0.9, theme.arpVol);
+
+    var d = bar.drums[s];
+    if (d && d !== ".") drum(bus.dry, d, t, theme.drumVol);
   }
 
   function bgmTick() {
     if (!ctx || !bgm.theme) return;
     var stepDur = 60 / (bgm.theme.bpm * bgm.tempo) / 4;
     if (bgm.next < ctx.currentTime) bgm.next = ctx.currentTime + 0.05;
+    A = ctx; noiseA = noiseBuf;
     while (bgm.next < ctx.currentTime + 0.14) {
-      scheduleStep(bgm.theme, bgm.step, bgm.next, stepDur);
+      scheduleStep(bgm.theme, bgm.step, bgm.next, stepDur, liveBus);
       bgm.next += stepDur;
       bgm.step = (bgm.step + 1) % bgm.theme.total;
     }
+  }
+
+  /* いまの 時間帯（背景と 同じ 決め方。js/backgrounds.js） */
+  function timeOfDay() {
+    return typeof StageBg !== "undefined" && StageBg.timeOfDay ? StageBg.timeOfDay() : "dusk";
+  }
+  function themeFor(name) {
+    var src = THEMES[name];
+    return src ? compile(name, src.variants ? timeOfDay() : null) : null;
   }
 
   function bgmStop() {
@@ -254,17 +495,36 @@ var Sound = (function () {
   }
   function bgmStart() {
     if (!bgm.want || muted || !bgmOn || !unlocked) { bgmStop(); return; }
-    if (bgm.name === bgm.want && bgm.timer) return;
+    var theme = themeFor(bgm.want);
+    if (!theme) { bgmStop(); return; }
+    if (bgm.name === theme.key && bgm.timer) return;   // 同じ曲（同じ 時間帯の 編曲）なら 流しっぱなし
     var c = ensureCtx();
     if (!c) return;
-    var theme = THEMES[bgm.want];
-    if (!theme) { bgmStop(); return; }
-    compile(theme);
+    if (!liveBus) liveBus = makeBus(c, bgmGain);
     clearInterval(bgm.timer);
-    bgm.name = bgm.want; bgm.theme = theme; bgm.step = 0; bgm.next = c.currentTime + 0.08;
+    bgm.name = theme.key; bgm.theme = theme; bgm.step = 0; bgm.next = c.currentTime + 0.08;
+    tuneBus(liveBus, theme, 60 / theme.bpm / 4);
     bgmGain.gain.cancelScheduledValues(c.currentTime);
     bgmGain.gain.setValueAtTime(0.55, c.currentTime);
     bgm.timer = setInterval(bgmTick, 30);
+  }
+
+  /* 確認用：曲を 音声データに 書き出す（seconds 秒。variant は 時間帯）。ゲームの 中では 使わない。
+   * 返り値は Promise（{ data: Float32Array, sampleRate }）。 */
+  function renderBgm(name, seconds, variant) {
+    var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    var theme = compile(name, variant || null);
+    if (!OAC || !theme) return Promise.reject(new Error("render unavailable"));
+    var rate = 22050, off = new OAC(1, Math.ceil(rate * seconds), rate);
+    var out = off.createGain(); out.gain.value = 0.55; out.connect(off.destination);
+    var nb = off.createBuffer(1, rate, rate), nd = nb.getChannelData(0);
+    for (var i = 0; i < rate; i++) nd[i] = Math.random() * 2 - 1;
+    var bus = makeBus(off, out), stepDur = 60 / theme.bpm / 4, prevA = A, prevN = noiseA;
+    tuneBus(bus, theme, stepDur);
+    A = off; noiseA = nb;
+    for (var step = 0, t = 0.05; t < seconds; step++, t += stepDur) scheduleStep(theme, step % theme.total, t, stepDur, bus);
+    A = prevA; noiseA = prevN;
+    return off.startRendering().then(function (buf) { return { data: buf.getChannelData(0), sampleRate: rate }; });
   }
   /* 流したい曲を伝える（null で止める）。同じ曲なら流しっぱなし。
    * 速さ（setTempo）はここでは変えない：フィーバー中にボスの曲へ切りかわっても、速いままにするため。
@@ -305,6 +565,9 @@ var Sound = (function () {
   function mode() { return muted ? "off" : (bgmOn ? "all" : "se"); }
 
   return {
+    /* いま 流れている 曲の 名前（"menu/night" など。止まっていれば null）と、確認用の 書き出し */
+    bgmName: function () { return bgm.name; }, bgmWant: function () { return bgm.want; },
+    renderBgm: renderBgm, themes: THEMES,
     select:  function () { playSeq([[880, 60]]); },
     /* やさしい「ブブッ」（はじめての ぼうけんで、まちがえても こわくないように） */
     soft:    function () { playSeq([[330, 90], [262, 150]], "triangle", 0.06); },

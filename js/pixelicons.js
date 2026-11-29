@@ -801,6 +801,15 @@ var PixelIcon = (function () {
       b.group(ramp("#5fb0f0"), 4, function (m) { m.P([[12, 1.6], [18, 11], [19, 15], [17, 20], [12, 22.4], [7, 20], [5, 15], [6, 11]]); });
       b.set(9, 13, WHITE); b.set(9, 14, WHITE); b.set(10, 12, WHITE);
     },
+    "🆕": function (b) {
+      b.group(ramp(BLUE), 2.5, function (m) { m.R(1, 5, 22, 14); });
+      b.map(3, 9, ["1001", "1101", "1011", "1001", "1001", "1001"], WHITE);
+      b.map(9, 9, ["111", "100", "110", "100", "100", "111"], WHITE);
+      b.map(14, 9, ["10001", "10001", "10101", "10101", "10101", "01010"], WHITE);
+    },
+    "⬜": function (b) { b.group(ramp("#eef0f6", "#4a4a7a", "#ffffff"), 2.5, function (m) { m.R(3, 3, 18, 18); }); },
+    "⬛": function (b) { b.group(ramp("#3a3454", "#0a0814", "#b0a8d0"), 2.5, function (m) { m.R(3, 3, 18, 18); }); },
+    "⭕": function (b) { b.group(ramp(RED), 2, function (m) { m.E(12, 12, 10.4, 10.4); }); b.ell(12, 12, 6.8, 6.8, null); },
     /* クイズ：はてな */
     "❓": function (b) {
       b.group(ramp(RED), 1.8, function (m) { m.S(7, 8, 9, 4.5, 3.4); m.S(9, 4.5, 14, 3.5, 3.4); m.S(14, 3.5, 17, 7, 3.4); m.S(17, 7, 12.5, 12, 3.4); m.S(12.5, 12, 12.5, 15, 3.4); m.E(12.5, 20, 2.3, 2.3); });

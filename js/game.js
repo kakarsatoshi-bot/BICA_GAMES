@@ -356,7 +356,7 @@ function show(id) {
   if (typeof GachaFx !== "undefined") GachaFx.close();
   /* バトルの外では、ステージの粒を止めて、マップの曲にもどす（リザルトは無音でジングルを聞かせる） */
   if (id !== "screen-battle") { Fx.stopAmbient(); Fx.cancel(); }
-  if (id !== "screen-battle" && id !== "screen-result") Sound.playBgm("menu");
+  if (id !== "screen-battle" && id !== "screen-result") Sound.playBgm(id === "screen-gacha" ? "gacha" : "menu");   // ガチャの 画面は ガチャの 曲
 }
 function toast(msg) {
   var t = $("#toast");
@@ -3408,14 +3408,18 @@ function doGacha(times) {
   syncNow();
   renderGacha();
   Sound.encounter();
+  /* 引いている あいだは、せり上がる 曲（gachaRoll）。結果が 出る 瞬間に 止まり（js/gacha_fx.js）、カードを 見る ときに ガチャの 曲へ もどる */
+  Sound.playBgm("gachaRoll");
   /* 演出（js/gacha_fx.js）：せつぞく・ダウンロード → 1つずつ 復号して登場 → 解説カード */
   GachaFx.intro(results, function () { revealGachaResult(results, 0); });
 }
 function revealGachaResult(results, idx) {
+  Sound.playBgm("gachaRoll");
   GachaFx.reveal(results[idx], { index: idx, total: results.length }, function () { showGachaResult(results, idx); });
 }
 /* ガチャの結果を1つずつ見せる（つぎへ で次の結果。確認クイズは 引いたあとだけ メダルが もらえる） */
 function showGachaResult(results, idx) {
+  Sound.playBgm("gacha");
   var res = results[idx];
   var next = idx + 1 < results.length ? { label: "▶ つぎへ（" + (idx + 2) + "/" + results.length + "）", onClick: function () { closeCard(); revealGachaResult(results, idx + 1); } }
     : save.medals >= GACHA_COST * results.length ? { replay: true, label: "🎰 もう1回 " + results.length + "かい ひく（" + GACHA_COST * results.length + " メダル）", onClick: function () { closeCard(); doGacha(results.length); } }
