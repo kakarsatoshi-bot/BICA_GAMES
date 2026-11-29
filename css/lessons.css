@@ -151,6 +151,7 @@
 .ls-choice.dim { opacity: .45; }
 .ls-choice-pic { font-size: 46px; line-height: 1.1; }
 .ls-choice-text { font-size: 34px; line-height: 1.1; letter-spacing: 1px; }
+.ls-choice-text.long { font-size: 18px; line-height: 1.35; letter-spacing: 0; word-break: keep-all; overflow-wrap: anywhere; }
 .ls-choice-sub { font-size: 13px; color: #c8c8e8; }
 .ls-choice-x { position: absolute; top: 4px; right: 10px; font-size: 22px; color: var(--danger); }
 .ls-choice .ls-cap { font-size: 20px; padding: 4px 12px; }
@@ -342,6 +343,8 @@
 .ls-pic-row { display: flex; align-items: center; justify-content: center; gap: 2.6cqw; font-size: 8cqw; line-height: 1.1; white-space: nowrap; animation: lsRise .45s both; }
 .ls-pic-arrow { color: var(--key); font-size: .75em; }
 .ls-pic-text { background: #fff; color: #111; border-radius: 1cqw; padding: .4cqw 2cqw; font-size: .7em; }
+.ls-pic-row.ls-pic-wrap { flex-wrap: wrap; white-space: normal; max-width: 100%; text-align: center; row-gap: .4cqw; line-height: 1.35; }
+.ls-pic-wrap .ls-pic-item { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
 .ls-pic .ls-cap { font-size: .6em; }
 .ls-pic .ls-plus { font-size: .5em; }
 @keyframes lsRise { from { opacity: 0; transform: translateY(2cqw); } to { opacity: 1; transform: none; } }
@@ -627,6 +630,70 @@
 }
 .ls-pc-choice:hover:not(:disabled) { border-color: var(--key); }
 .ls-pc-choice.wrong { opacity: .4; border-color: var(--danger); }
+
+/* ---------- なかまの はこ：ことばの カード ---------- */
+.ls-bin-item.is-text { font-size: 3cqw; padding: 1cqw 1.6cqw; white-space: nowrap; background: #fff; color: #111; border-color: #c8c8e8; }
+.ls-bin.ls-bin-done { border-style: solid; border-color: var(--ok); background: rgba(110, 240, 140, .08); }
+
+/* ---------- マネジメント：アローダイアグラム ---------- */
+.ls-ad { position: absolute; inset: 0; }
+.ls-ad-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ls-ad-svg line { stroke: #8a8ab0; stroke-width: 3; transition: stroke .25s; }
+.ls-ad-svg line.on { stroke: var(--key); stroke-width: 5; }
+.ls-ad-svg line.crit { stroke: #ff4d5e; stroke-width: 6; }
+.ls-ad-head { position: absolute; font-size: 2.6cqw; color: #8a8ab0; line-height: 1; }
+.ls-ad-node {
+  position: absolute; transform: translate(-50%, -50%); width: 7cqw; height: 7cqw; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 3cqw;
+  background: #fff; color: #111; border: .5cqw solid #8a8ab0;
+}
+.ls-ad-task { position: absolute; transform: translate(-50%, -50%); font-size: 3cqw; padding: .2cqw 1cqw; border-radius: .8cqw; background: #1a1a44; border: .3cqw solid #6a6a9a; white-space: nowrap; }
+.ls-ad-task.on { border-color: var(--key); color: var(--key); }
+.ls-ad-task.crit { border-color: #ff4d5e; color: #ff9aa5; }
+.ls-ad-panel { position: absolute; right: 2%; top: 6%; bottom: 6%; width: 25%; display: flex; flex-direction: column; justify-content: center; gap: 1.2cqw; }
+.ls-ad-card { font-size: 2.4cqw; padding: 1cqw; border-radius: 1cqw; background: #1a1a44; border: .35cqw solid #6a6a9a; text-align: center; }
+.ls-ad-card.ls-pick { cursor: pointer; }
+.ls-ad-card.on { border-color: var(--key); color: var(--key); }
+.ls-ad-card.crit { border-color: #ff4d5e; background: #3a0e14; color: #ffc4ca; }
+.ls-ad-panel .ls-pc-ask-q { font-size: 2.6cqw; }
+.ls-ad-panel .ls-pc-choice { font-size: 3cqw; }
+
+/* ---------- マネジメント：バーンダウンチャート ---------- */
+.ls-bd { position: absolute; inset: 0; }
+.ls-bd-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ls-bd-svg polyline { fill: none; stroke-width: 3; }
+.ls-bd-svg .axis { stroke: #8a8ab0; stroke-width: 2; }
+.ls-bd-svg .plan { stroke: #8fe3ff; stroke-dasharray: 6 5; }
+.ls-bd-svg .real { stroke: var(--key); stroke-width: 5; }
+.ls-bd-label { position: absolute; transform: translate(-50%, -50%); font-size: 2.8cqw; color: #c8c8e8; white-space: nowrap; }
+.ls-bd-label.ls-bd-y { transform: translate(0, -50%); }
+.ls-bd-tag.real { transform: translate(0, -50%); }
+.ls-bd-tag { position: absolute; transform: translate(-50%, -50%); font-size: 2.6cqw; padding: .1cqw 1cqw; border-radius: .8cqw; white-space: nowrap; transition: left .6s, top .6s; }
+.ls-bd-tag.plan { background: #0e2a3e; color: #bff4ff; }
+.ls-bd-tag.real { background: #3a2e05; color: var(--key); }
+
+/* ---------- ストラテジ：りえきの けいさん ---------- */
+.ls-pf { position: absolute; inset: 3%; display: grid; grid-template-columns: 1fr 1.1fr; grid-template-rows: auto auto 1fr; column-gap: 3cqw; row-gap: 1.4cqw; }
+.ls-pf-head { grid-column: 1 / -1; text-align: center; }
+.ls-pf-rule { display: inline-block; font-size: 2.8cqw; padding: .3cqw 1.6cqw; border-radius: 1cqw; background: #fff; color: #111; }
+.ls-pf-count { grid-column: 1; grid-row: 2 / 4; display: flex; align-items: center; justify-content: center; gap: 2cqw; }
+.ls-pf-n { font-size: 5.4cqw; min-width: 18cqw; text-align: center; }
+.ls-pf-btn { font-size: 6cqw; width: 9cqw; height: 9cqw; padding: 0; border-radius: 50%; background: #23235a; color: #fff; border: .4cqw solid #8a8ab0; }
+.ls-pf-btn:disabled { opacity: .35; }
+.ls-pf-bars { grid-column: 2; grid-row: 2 / 4; display: flex; gap: 3cqw; justify-content: center; align-items: stretch; padding-bottom: 6cqw; position: relative; }
+.ls-pf-col { display: flex; flex-direction: column; align-items: center; width: 14cqw; }
+.ls-pf-area { flex: 1; width: 100%; display: flex; flex-direction: column-reverse; border-bottom: .4cqw solid #8a8ab0; }
+.ls-pf-fill { width: 100%; transition: height .35s; display: flex; align-items: center; justify-content: center; font-size: 2cqw; color: #111; overflow: hidden; }
+.ls-pf-fill.sales { background: #6ef08c; }
+.ls-pf-fill.fix { background: #f4a3a3; }
+.ls-pf-fill.var { background: #ffd2a0; }
+.ls-pf-lab { font-size: 2.6cqw; margin-top: .6cqw; white-space: nowrap; }
+.ls-pf-val { font-size: 2.6cqw; color: #c8c8e8; }
+.ls-pf-goal { top: auto; right: auto; left: 3%; top: 15%; }
+.ls-pf-res { position: absolute; left: 3%; bottom: 3%; width: 46%; text-align: center; font-size: 3.4cqw; padding: .6cqw; border-radius: 1cqw; }
+.ls-pf-res.plus { background: #0d3a1e; color: var(--ok); }
+.ls-pf-res.minus { background: #3a0e14; color: #ff9aa5; }
+.ls-pf-res.zero { background: #3a2e05; color: var(--key); }
 
 /* ---------- できた・クリア ---------- */
 .ls-ok {

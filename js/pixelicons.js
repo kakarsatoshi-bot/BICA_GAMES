@@ -4,12 +4,14 @@
  *
  * ・対象は SELECTOR の 要素（メニューの ボタン・対策項目の カード）で、中身が 下の ICONS に ある 絵文字 1つの とき だけ。
  *   文の 中の 絵文字や、ICONS に ない 絵文字は そのまま（絵文字の まま 表示される）。
+ * ・♥ ♡ ★ ☆ は、INLINE_SELECTOR の 要素（戦闘の ライフ・クエストの ★・結果の ★）の 文字の 中から 見つけて 置きかえる（12×12）。
  * ・アイコンを 足すとき：ICONS に「絵文字: function (b) { … }」を 足す（b は 24×24 の PixelArt.Buf）。
  * ========================================================= */
 
 var PixelIcon = (function () {
   var P = PixelArt, ramp = P.ramp, mix = P.mix, N = 24, WHITE = "#fbfbff", DARK = P.DARK;
   var SELECTOR = ".menu-icon, .course-icon";
+  var INLINE_SELECTOR = ".hearts, .quest-stars, .result-star";
 
   function over(b, x, y, c) {
     x = Math.floor(x); y = Math.floor(y);
@@ -178,6 +180,24 @@ var PixelIcon = (function () {
     }
   };
 
+  /* 文字の 中に まざる 小さな しるし（12×12） */
+  function heart(col, shine) {
+    return function (b) {
+      b.group(ramp(col), 2.2, function (m) { m.E(4, 4.5, 2.6, 2.6); m.E(8, 4.5, 2.6, 2.6); m.P([[1.5, 5.5], [10.5, 5.5], [6, 10.7]]); });
+      if (shine) { b.set(3, 3, WHITE); b.set(2, 4, WHITE); }
+    };
+  }
+  function star(col, shine) {
+    return function (b) {
+      var pts = [];
+      for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.3 : 5.2; pts.push([6 + Math.cos(a) * r, 6.4 + Math.sin(a) * r]); }
+      b.group(ramp(col), 2, function (m) { m.P(pts); });
+      if (shine) b.set(5, 4, WHITE);
+    };
+  }
+  var SMALL = { "♥": heart("#ff5d7a", true), "♡": heart("#3b2f52", false), "★": star("#ffd23b", true), "☆": star("#3a3a6a", false) };
+  var SMALL_RE = /[♥♡★☆]/;
+
   /* 絵文字の 1文字目だけで 見る（うしろに つく 見えない 記号・つなぎ文字は むしする） */
   function keyOf(text) {
     var t = (text || "").replace(/^\s+|\s+$/g, "");
@@ -190,18 +210,19 @@ var PixelIcon = (function () {
   var cache = {};
   function sprite(key) {
     if (cache[key]) return cache[key];
-    var b = new P.Buf(N, N);
-    ICONS[key](b);
-    b.outline();
-    var cv = P.mk(N, N);
+    var n = SMALL[key] ? 12 : N, b = new P.Buf(n, n);
+    (SMALL[key] || ICONS[key])(b);
+    b.outline(key === "♡" || key === "☆" ? "#241c3a" : undefined);
+    var cv = P.mk(n, n);
     b.blit(cv.getContext("2d"), 0, 0);
     return (cache[key] = cv);
   }
 
   /* px ピクセルの 正方形で 描く */
   function draw(canvas, key, px) {
-    var dpr = window.devicePixelRatio || 1, F = Math.max(1, Math.ceil(px * dpr / N));
-    canvas.width = canvas.height = N * F;
+    var n = SMALL[key] ? 12 : N;
+    var dpr = window.devicePixelRatio || 1, F = Math.max(1, Math.ceil(px * dpr / n));
+    canvas.width = canvas.height = n * F;
     canvas.style.width = canvas.style.height = px + "px";
     canvas.style.imageRendering = "auto";
     var c = canvas.getContext("2d");
@@ -222,9 +243,33 @@ var PixelIcon = (function () {
     el.textContent = "";
     el.appendChild(cv);
   }
+  /* 文字の 中の ♥ ♡ ★ ☆ を、同じ 高さの ドット絵に 置きかえる（ほかの 文字は そのまま） */
+  function inline(el) {
+    var nodes = [], i, j;
+    for (i = 0; i < el.childNodes.length; i++) if (el.childNodes[i].nodeType === 3 && SMALL_RE.test(el.childNodes[i].nodeValue)) nodes.push(el.childNodes[i]);
+    if (!nodes.length) return;
+    var px = Math.round((parseFloat(window.getComputedStyle(el).fontSize) || 16) * 1.1);
+    for (i = 0; i < nodes.length; i++) {
+      var text = nodes[i].nodeValue, frag = document.createDocumentFragment(), run = "";
+      for (j = 0; j < text.length; j++) {
+        var ch = text.charAt(j);
+        if (!SMALL[ch]) { run += ch; continue; }
+        if (run) { frag.appendChild(document.createTextNode(run)); run = ""; }
+        var cv = document.createElement("canvas");
+        cv.className = "px-inline";
+        cv.setAttribute("role", "img"); cv.setAttribute("aria-label", ch);
+        draw(cv, ch, px);
+        frag.appendChild(cv);
+      }
+      if (run) frag.appendChild(document.createTextNode(run));
+      el.replaceChild(frag, nodes[i]);
+    }
+  }
   function apply(root) {
-    var list = (root || document).querySelectorAll(SELECTOR);
-    for (var i = 0; i < list.length; i++) swap(list[i]);
+    var list = (root || document).querySelectorAll(SELECTOR), i;
+    for (i = 0; i < list.length; i++) swap(list[i]);
+    list = (root || document).querySelectorAll(INLINE_SELECTOR);
+    for (i = 0; i < list.length; i++) inline(list[i]);
   }
 
   /* あとから 作られる ボタン（科目・へや・対策項目）も 置きかえる */

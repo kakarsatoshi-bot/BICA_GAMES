@@ -235,6 +235,8 @@ input[type="text"]:focus, select:focus { border-color: var(--key); outline: none
 .menu-icon { display: block; font-size: 26px; margin-bottom: 6px; }
 /* 絵文字の かわりの ドット絵アイコン（js/pixelicons.js） */
 .px-icon { display: block; margin: 0 auto; }
+.px-inline { display: inline-block; vertical-align: -0.18em; }
+.result-star.on .px-inline { filter: drop-shadow(0 0 6px #ffd23b); }
 .menu-btn.locked { opacity: .55; }
 .menu-lock { display: block; font-size: 10px; color: #9a9ac0; margin-top: 4px; }
 .badge {
