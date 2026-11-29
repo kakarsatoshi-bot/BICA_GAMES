@@ -18,7 +18,8 @@
   button.on { background: #ffd866; color: #1b2238; border-color: #ffd866; }
   button.main { background: #3f8f5a; border-color: #6fd08e; }
   #tabs button { margin: 0 4px 6px 0; }
-  #stage { background: #2a3550; image-rendering: pixelated; cursor: crosshair; display: block; touch-action: none; }
+  #scroller { overflow: auto; max-width: min(100%, 760px); max-height: 74vh; border: 2px solid #3a4470; border-radius: 4px; background: #11162a; }
+  #stage { background: #2a3550; image-rendering: pixelated; cursor: crosshair; display: block; touch-action: none; max-width: none; }
   .sw { display: inline-block; width: 22px; height: 22px; margin: 2px; border: 2px solid #11162a; border-radius: 3px; cursor: pointer; vertical-align: middle; box-sizing: border-box; }
   .sw.sel { border-color: #fff; outline: 2px solid #ffd866; }
   .sw.erase { background: repeating-conic-gradient(#888 0 25%, #ccc 0 50%) 0 0 / 10px 10px; }
@@ -47,7 +48,15 @@
       <button id="view">ぬり分けを 見る</button>
       <button id="grid" class="on">方眼</button>
     </div>
-    <canvas id="stage"></canvas>
+    <div class="row">
+      <span class="lab" style="width: auto">拡大</span>
+      <button id="z-out" aria-label="小さく">−</button>
+      <input type="range" id="zoom" min="4" max="28" step="1" value="7" style="vertical-align: middle; width: 160px">
+      <button id="z-in" aria-label="大きく">＋</button>
+      <span id="z-val" class="lab" style="width: auto"></span>
+    </div>
+    <div id="scroller"><canvas id="stage"></canvas></div>
+    <p style="font-size: 12px; color: #a9b2d6; margin: 4px 0 0">大きく したら、わくの 中を スクロールして 動かせます。Ctrl（Mac は ⌘）＋ホイールでも 拡大できます。</p>
     <div id="msg"></div>
   </div>
   <div class="col" style="max-width: 300px">
@@ -90,7 +99,7 @@
   var NAMES = { coder_boy: "パーカー・男", coder_girl: "パーカー・女", creator_boy: "上着と 帽子・男", creator_girl: "上着と 帽子・女", hacker_boy: "ロングコート・男", hacker_girl: "ロングコート・女" };
   var ROLE_LABEL = { h: "髪", s: "はだ", o: "上着", a: "アクセント" };
   var ROLE_TINT = { h: [255, 80, 80], s: [255, 220, 80], o: [80, 160, 255], a: [200, 80, 255] };
-  var CH = AVATAR_SPRITE_CHARS, Z = 7, KEY = "sq-avatar-editor-v1";
+  var CH = AVATAR_SPRITE_CHARS, Z = 7, ZKEY = "sq-avatar-editor-zoom", KEY = "sq-avatar-editor-v1";
   var original = JSON.stringify(AVATAR_SPRITES);
   var grids = {}, cur = "coder_boy", tool = "pen", brush = ["f", 0], undo = [], showRoles = false, showGrid = true, down = false;
   var stage = document.getElementById("stage"), sx = stage.getContext("2d"), msg = document.getElementById("msg");
@@ -237,6 +246,27 @@
   window.addEventListener("pointerup", function () { if (down) { down = false; store(); preview(); } });
   stage.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
+  /* 拡大：1ドットを 何ピクセルで 見せるか（4〜28）。(fx, fy) は 拡大しても 動かさない 点（わくの 中の 位置） */
+  var scroller = document.getElementById("scroller"), zoomEl = document.getElementById("zoom");
+  function setZoom(z, fx, fy) {
+    z = Math.max(4, Math.min(28, Math.round(z)));
+    if (fx === undefined) { fx = scroller.clientWidth / 2; fy = scroller.clientHeight / 2; }
+    var px = (scroller.scrollLeft + fx) / Z, py = (scroller.scrollTop + fy) / Z;
+    Z = z; zoomEl.value = z; document.getElementById("z-val").textContent = "×" + z;
+    draw();
+    scroller.scrollLeft = px * Z - fx; scroller.scrollTop = py * Z - fy;
+    try { localStorage.setItem(ZKEY, String(z)); } catch (e) { /* 残せなくても よい */ }
+  }
+  zoomEl.oninput = function () { setZoom(+zoomEl.value); };
+  document.getElementById("z-in").onclick = function () { setZoom(Z + 3); };
+  document.getElementById("z-out").onclick = function () { setZoom(Z - 3); };
+  scroller.addEventListener("wheel", function (e) {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    var r = scroller.getBoundingClientRect();
+    setZoom(Z + (e.deltaY < 0 ? 2 : -2), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+
   document.getElementById("t-pen").onclick = function () { setTool("pen"); };
   document.getElementById("t-pick").onclick = function () { setTool("pick"); };
   document.getElementById("t-fill").onclick = function () { setTool("fill"); };
@@ -312,7 +342,8 @@
     });
   } catch (e) { /* 読めなければ ファイルの 状態から */ }
   Object.keys(NAMES).forEach(function (n) { grids[n] = decode(AVATAR_SPRITES[n]); });
-  select(cur);
+  try { Z = Math.max(4, Math.min(28, parseInt(localStorage.getItem(ZKEY), 10) || 7)); } catch (e) { /* 7 の まま */ }
+  select(cur); setZoom(Z);
 })();
 </script>
 </body>
