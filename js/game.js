@@ -354,8 +354,8 @@ function show(id) {
   if ($("#card-modal")) $("#card-modal").classList.add("hidden");
   if ($("#confirm-modal")) closeConfirm(false);
   if (typeof GachaFx !== "undefined") GachaFx.close();
-  /* バトルの外では、ステージの粒を止めて、マップの曲にもどす（リザルトは無音でジングルを聞かせる） */
-  if (id !== "screen-battle") { Fx.stopAmbient(); Fx.cancel(); }
+  /* バトルの外では、予約した 演出を 取り消して、マップの曲にもどす（リザルトは無音でジングルを聞かせる） */
+  if (id !== "screen-battle") Fx.cancel();
   if (id !== "screen-battle" && id !== "screen-result") Sound.playBgm(id === "screen-gacha" ? "gacha" : "menu");   // ガチャの 画面は ガチャの 曲
 }
 function toast(msg) {
@@ -975,7 +975,6 @@ function setStageTheme(theme) {
   var qs = battle.mode === "quest" && battle.quest ? save.quests[battle.quest.id] : null;
   StageBg.setLight(battle.mode === "quest" ? [0.45, 0.65, 0.82, 1][Math.min(3, (qs && qs.stars) || 0)] : 0.82);
   StageBg.draw($("#stage-bg"), theme);
-  Fx.stopAmbient();   // 粒（ほたる・花びら）は 背景が 自分で 描く
 }
 
 function battleBgm() {
@@ -2287,7 +2286,6 @@ function presentResult(o) {
     setTimeout(function () { if (token === resultToken) fn(); }, ms);
   }
 
-  Fx.stopAmbient();
   Sound.setTempo(1);
   Sound.playBgm(null);
   Juice.clear();

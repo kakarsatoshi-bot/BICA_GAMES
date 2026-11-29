@@ -9,7 +9,7 @@
  * ・「世界の あかり」：クエストの ★ が ふえるほど 色が もどり、自販機 → 街灯 → 遠くの 窓 の 順に ともる（setLight）。
  * ・モンスター（js/monsters_hd.js）も ここで 動かす（呼吸・まばたき・こうげきの 動きと エフェクト）。
  *   背景と モンスターの ドットの 大きさを そろえる ため、モンスターの 表示の 高さから 1ドットの 大きさを 決める。
- * ・「ひかえめ」設定（Juice.isLow）の ときは 動かさず、1枚だけ 描く。
+ * ・「ひかえめ」設定（Juice.isLow）の ときは 動かさず、1枚だけ 描く。こうげきの 絵も、いちばん 見える 1コマだけを 短く 出す。
  * ========================================================= */
 
 var StageBg = (function () {
@@ -442,7 +442,9 @@ var StageBg = (function () {
     bgCv.style.filter = "saturate(" + (0.45 + 0.55 * light).toFixed(2) + ") brightness(" + (0.84 + 0.16 * light).toFixed(2) + ")";
 
     /* モンスター */
-    var at = t - atkT, atk = at >= 0 && at < MonsterHD.FX_END && !isLow();
+    var low = isLow(), real = now();
+    /* ひかえめ：命中の 1コマ（0.36秒め）だけを LOW_HOLD 秒 出す */
+    var at = low ? (real < lowUntil && real - atkT < LOW_HOLD + 0.1 ? 0.36 : -1) : t - atkT, atk = at >= 0 && at < MonsterHD.FX_END;
     if (enemy) {
       var pose = atk ? { w: at < 0.2 ? at / 0.2 : 0, l: at >= 0.2 && at < 0.5 ? 1 : 0 } : null;
       MonsterHD.paint(enemy.buf, enemy.shape, enemy.pal, t, pose);
@@ -465,10 +467,10 @@ var StageBg = (function () {
         MonsterHD.fx(fw, enemy.shape, at, { cx: Math.round(g.mx), cy: Math.round(g.feet - 20), feet: Math.round(g.feet), W: g.W, H: g.H, col: pal[1], acc: pal[3] });
       }
       var geoFx = { cx: Math.round(g.mx), cy: Math.round(g.feet - 20), feet: Math.round(g.feet), W: g.W, H: g.H };
-      fxList = fxList.filter(function (e) { return t - e.t0 < (MonsterHD.PLAYER_FX_DUR[e.kind] || 0.6); });
+      fxList = fxList.filter(function (e) { return real - e.t0 < (low ? LOW_HOLD : MonsterHD.PLAYER_FX_DUR[e.kind] || 0.6); });
       fxList.forEach(function (e) {
         geoFx.color = e.o.color; geoFx.crit = e.o.crit;
-        MonsterHD.playerFx(fw, e.kind, t - e.t0, geoFx);
+        MonsterHD.playerFx(fw, e.kind, low ? LOW_FRAME[e.kind] || 0.2 : real - e.t0, geoFx);
       });
       f2.imageSmoothingEnabled = false;
       f2.clearRect(0, 0, fc.width, fc.height);
@@ -531,10 +533,19 @@ var StageBg = (function () {
   }
 
   /* モンスターの こうげき（まちがえたとき）。動かせない ときは false を 返す（よぶ側が むかしの 演出に する） */
+  /* 「ひかえめ」設定：動かさない かわりに、いちばん 見える 1コマだけを 短く 出して 消す */
+  var lowUntil = 0, LOW_HOLD = 0.4;
+  var LOW_FRAME = { slash: 0.09, bolt: 0.12, fire: 0.25, ice: 0.3, meteor: 0.3, special: 0.9 };
+  function holdStill() {
+    lowUntil = now() + LOW_HOLD;
+    dirty = true;
+    setTimeout(function () { dirty = true; }, LOW_HOLD * 1000 + 40);
+  }
   function attack() {
-    if (!enemy || !bgCv || isLow() || !geo || !geo.shown) return false;
+    if (!enemy || !bgCv || !geo || !geo.shown) return false;
     atkT = now();
     fxDirty = true;
+    if (isLow()) holdStill();
     return true;
   }
 
@@ -573,9 +584,10 @@ var StageBg = (function () {
 
   /* こちらの こうげきの エフェクト（正解したとき）。動かせない ときは false（よぶ側が むかしの 演出に する） */
   function playerAttack(kind, o) {
-    if (!enemy || !bgCv || isLow() || !geo || !geo.shown) return false;
+    if (!enemy || !bgCv || !geo || !geo.shown) return false;
     fxList.push({ kind: kind, t0: now(), o: o || {} });
     fxDirty = true;
+    if (isLow()) holdStill();
     return true;
   }
 

@@ -541,18 +541,5 @@ function drawAvatar(canvas, avatar, jobKey, scale, alt, weapon) {
     G: job.headColors ? job.headColors[0] : "#2a2a3a", g: job.headColors ? job.headColors[1] : "#e05252", L: "#7ab0f0"
   };
   if (held) { col.w1 = weapon.colors[0]; col.w2 = weapon.colors[1]; col.w3 = weapon.colors[2]; }
-  if (typeof PixelArt !== "undefined") { drawAvatarHD(canvas, grid, col, scale); return; }
-  canvas.width = AVATAR_W * scale;
-  canvas.height = AVATAR_H * scale;
-  var ctx = canvas.getContext("2d");
-  ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  for (var y = 0; y < AVATAR_H; y++) {
-    for (var x = 0; x < AVATAR_W; x++) {
-      var c = col[grid[y][x]];
-      if (!c) continue;
-      ctx.fillStyle = c;
-      ctx.fillRect(x * scale, y * scale, scale, scale);
-    }
-  }
+  drawAvatarHD(canvas, grid, col, scale);
 }
