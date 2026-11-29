@@ -3650,6 +3650,8 @@ function renderMissions() {
   var box = $("#menu-missions");
   var list = $("#missions-list");
   list.innerHTML = "";
+  /* 入門（はじめての ぼうけん）には 戦闘が 無いので、戦闘の ミッションは 出さない（達成できない ものが 並ぶ ため） */
+  if (currentCourseDef().beginner) { box.classList.add("hidden"); return; }
   save.missions.list.forEach(function (m) {
     var row = document.createElement("div");
     row.className = "mission-row" + (m.done ? " done" : "");
@@ -3669,6 +3671,7 @@ function renderMissions() {
 function renderNextGoal() {
   var el = $("#menu-goal");
   var best = null;
+  if (currentCourseDef().beginner) { el.classList.add("hidden"); return; }      // 入門では 出さない（上と 同じ 理由）
   ACHIEVEMENTS.forEach(function (a) {
     if (save.achievements[a.id] || !a.prog || a.noGoal) return;
     var p = a.prog(save);
