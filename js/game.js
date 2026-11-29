@@ -4432,7 +4432,7 @@ window.addEventListener("DOMContentLoaded", function () {
   });
 
   /* タイトルのデコ用モンスター */
-  StageBg.backdrop($("#title-backdrop"));
+  StageBg.backdrop($("#world-backdrop"));
   drawSprite($("#title-sprite-1"), "slime", "green", 6);
   drawSprite($("#title-sprite-2"), "dragon", "red", 6);
   drawSprite($("#title-sprite-3"), "ghost", "pink", 6);

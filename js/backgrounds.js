@@ -538,15 +538,19 @@ var StageBg = (function () {
     return true;
   }
 
-  /* ---------- タイトル画面の うしろ：画面いっぱいの「だれも いない 世界」 ----------
-   * 1ドットを 大きめ（画面の 高さの 約 1/160）に して、戦闘より ひろい 景色を 見せる。あかりは ぜんぶ ともっている。 */
+  /* ---------- 画面の うしろ：画面いっぱいの「だれも いない 世界」 ----------
+   * 1ドットを 大きめ（画面の 高さの 約 1/160）に して、戦闘より ひろい 景色を 見せる。あかりは ぜんぶ ともっている。
+   * タイトルでは はっきり、ほかの 画面では 暗く しずめて 出す（CSS が body の data-scene を 見る）。
+   * 問題を 解く 画面（戦闘・はじめての ぼうけん）では 気が ちらない ように 動かさない。 */
   var bd = null;
   function tickBackdrop() {
     requestAnimationFrame(tickBackdrop);
-    var scr = document.getElementById("screen-title");
-    if (!bd || !scr || !scr.classList.contains("active") || document.hidden) return;
-    var t = now(), low = isLow();
-    if (t - bd.last < (low ? 2 : 0.08)) return;
+    if (!bd || document.hidden) return;
+    var scr = document.querySelector(".screen.active"), id = scr ? scr.id : "";
+    var sceneName = id === "screen-title" ? "title" : "dim";
+    if (document.body.getAttribute("data-scene") !== sceneName) document.body.setAttribute("data-scene", sceneName);
+    var t = now(), low = isLow(), still = low || id === "screen-battle" || id === "screen-lesson";
+    if (t - bd.last < (still ? 2 : id === "screen-title" ? 0.08 : 0.125)) return;
     bd.last = t;
     var k = Math.max(2, Math.round(window.innerHeight / 160));
     var W = Math.ceil(window.innerWidth / k), H = Math.ceil(window.innerHeight / k), tod = timeOfDay(), key = [W, H, tod].join("|");
@@ -556,6 +560,8 @@ var StageBg = (function () {
       bd.cv.width = W; bd.cv.height = H;
       bd.cv.setAttribute("data-tod", tod);
     }
+    else if (still && bd.stillKey === key) return;   // 動かさない 画面では 描きなおさない
+    bd.stillKey = still ? key : "";
     paintScene(bd.cv.getContext("2d"), bd.scene, low ? 1.2 : t, 1, false, 0);
   }
   function backdrop(canvas) {

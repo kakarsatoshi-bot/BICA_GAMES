@@ -106,11 +106,17 @@ body {
 @keyframes blink { 50% { opacity: .55; } }
 
 /* ---------- タイトル ---------- */
-#screen-title { text-align: center; position: relative; z-index: 0; }
-/* タイトルの うしろ：画面いっぱいの 景色（js/backgrounds.js の backdrop）。文字が 読める ように 少し 暗く する */
-#title-backdrop { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; image-rendering: pixelated; filter: brightness(.78); }
-#title-backdrop[data-tod="dawn"] { filter: brightness(.6) saturate(.9); }
-#title-backdrop[data-tod="night"] { filter: none; }
+#screen-title { text-align: center; }
+/* どの 画面の うしろにも、画面いっぱいの 景色を しく（js/backgrounds.js の backdrop）。
+ * タイトルでは はっきり 見せ、ほかの 画面では 文字が 読める ように 暗く しずめる（body の data-scene で 切りかえる）。 */
+#world-backdrop { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; image-rendering: pixelated;
+  filter: brightness(.34) saturate(.8); transition: filter .5s steps(5); }
+#world-backdrop[data-tod="dawn"] { filter: brightness(.26) saturate(.8); }
+#world-backdrop[data-tod="night"] { filter: brightness(.5) saturate(.85); }
+body[data-scene="title"] #world-backdrop { filter: brightness(.78); }
+body[data-scene="title"] #world-backdrop[data-tod="dawn"] { filter: brightness(.6) saturate(.9); }
+body[data-scene="title"] #world-backdrop[data-tod="night"] { filter: none; }
+#app { position: relative; z-index: 1; }
 #screen-title .game-logo, #screen-title .game-subtitle { text-shadow: 2px 2px 0 #05051a, 0 0 8px #05051a; }
 /* 小さな 文字は 景色の 上でも 読める ように、うしろに 暗い 帯を しく */
 #screen-title .title-continue:not(:empty), #screen-title .title-copy, #screen-title .title-vocab-link, #screen-title .title-fx-toggle {
