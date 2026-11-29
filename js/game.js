@@ -387,6 +387,17 @@ function msgBlocks(text) {
 /* キー操作（Ctrl+E・F4 キー など）は キーの形で 目立たせる */
 var KEY_RE = /((?:Ctrl|Shift|Alt|Win|Fn)\s*[+＋]\s*(?:(?:Ctrl|Shift|Alt)\s*[+＋]\s*)*(?:F\d{1,2}|Enter|Tab|Space|Home|End|Delete|Esc|PageUp|PageDown|[A-Za-z0-9;:,.\/\-]|[←→↑↓])|F\d{1,2}(?=\s*キー))/;
 function appendRich(el, text) {
+  /* 空欄（［ a ］など）は 枠で目立たせる。それ以外は キー操作の形・折り返しの印 */
+  String(text).split(BLANK_RE).forEach(function (part, i) {
+    if (!part) return;
+    if (i % 2) {
+      el.appendChild(document.createElement("wbr"));
+      var b = document.createElement("span"); b.className = "q-blank"; b.textContent = part; el.appendChild(b);
+      el.appendChild(document.createElement("wbr"));
+    } else appendRichPart(el, part);
+  });
+}
+function appendRichPart(el, text) {
   /* 文字の まとまり（js/jptext.js）と キーを ならべ、キーは 前の まとまり・あとの 句読点と くっつけて 1つにする（「左揃え=Ctrl+L、」で 行が変わらない） */
   var groups = [];
   text.split(KEY_RE).forEach(function (part, i) {
@@ -424,6 +435,50 @@ function appendRich(el, text) {
     });
     if (pos < g.text.length) span.appendChild(document.createTextNode(g.text.slice(pos)));
     el.appendChild(span);
+  });
+}
+/* ---------- IPA の問題の見た目（言葉は変えない。色・枠・行番号だけ） ---------- */
+/* 空欄（［　　　］・［ a ］）。配列の hashArray[i] とは かっこが ちがう（全角） */
+var BLANK_RE = /(［[ 　]*[a-zA-Zａ-ｚ0-9]{0,3}[ 　]*］)/;
+function appendWithBlanks(el, text, jp) {
+  String(text).split(BLANK_RE).forEach(function (part, i) {
+    if (!part) return;
+    if (i % 2) { var b = document.createElement("span"); b.className = "q-blank"; b.textContent = part; el.appendChild(b); }
+    else if (jp) JpText.append(el, part);
+    else el.appendChild(document.createTextNode(part));
+  });
+}
+/* 本文：空欄を目立たせ、〔プログラム〕のような見出しの行を目立たせる */
+function renderPassageText(el, text) {
+  String(text).split("\n").forEach(function (line, i, arr) {
+    var span = document.createElement("span");
+    if (/^〔[^〕]+〕\s*$/.test(line)) span.className = "p-head";
+    appendWithBlanks(span, line, false);
+    el.appendChild(span);
+    if (i < arr.length - 1) el.appendChild(document.createTextNode("\n"));
+  });
+}
+/* 擬似言語のプログラム：行番号（CSS の counter。文字の中身には入らない）・制御の言葉の色・字下げの線・空欄 */
+var CODE_KW = /(\b(?:if|elseif|else|endif|for|endfor|while|endwhile|do|return|and|or|not|mod|true|false)\b|○|←|\/\*.*?\*\/|［[ 　]*[a-zA-Zａ-ｚ0-9]{0,3}[ 　]*］)/;
+function renderCode(pre, code) {
+  pre.textContent = "";
+  pre.classList.add("code-lines");
+  String(code).split("\n").forEach(function (line, i, arr) {
+    var ln = document.createElement("span");
+    ln.className = "cl" + (/^〔[^〕]+〕\s*$/.test(line) ? " c-head" : "");
+    var m = /^( +)/.exec(line);
+    if (m) { var ind = document.createElement("span"); ind.className = "c-ind"; ind.textContent = m[1]; ln.appendChild(ind); line = line.slice(m[1].length); }
+    line.split(CODE_KW).forEach(function (part, j) {
+      if (!part) return;
+      if (j % 2) {
+        var k = document.createElement("span");
+        k.className = part.charAt(0) === "［" ? "q-blank" : part.indexOf("/*") === 0 ? "c-cmt" : part === "○" ? "c-def" : part === "←" ? "c-op" : "c-kw";
+        k.textContent = part;
+        ln.appendChild(k);
+      } else ln.appendChild(document.createTextNode(part));
+    });
+    pre.appendChild(ln);
+    if (i < arr.length - 1) pre.appendChild(document.createTextNode("\n"));
   });
 }
 function renderMsg(el, blocks, n) {
@@ -1549,7 +1604,7 @@ function renderPassage(q) {
   if (q.passage) {
     var p = document.createElement("div");
     p.className = "passage-text";
-    p.textContent = q.passage;
+    renderPassageText(p, q.passage);
     box.appendChild(p);
   }
   if (q.figure) {
@@ -1569,7 +1624,7 @@ function renderPassage(q) {
   if (q.code) {
     var pre = document.createElement("pre");
     pre.className = "passage-code";
-    pre.textContent = q.code;
+    renderCode(pre, q.code);
     box.appendChild(pre);
   }
   /* 解答群が表になっている問題（科目B の「a と b の組合せ」など）。プログラムのあとに出し、
@@ -3823,9 +3878,10 @@ function openQuestList(subjectKey) {
   show("screen-quests");
 }
 
-/* エクセルの とうの 入り口に「🔰 エクセルが はじめて？」の カードを出す（はじめての ぼうけんの Excel の へやへ）。
+/* 本番の クエスト一覧の 入り口に「🔰 はじめて？」の カードを出す（はじめての ぼうけんの へやへ）。
+ * エクセルの とう → エクセルの はじまりの へや、IPA 科目A → IPAの はじまりの へや、科目B → 科目B の じゅんび（擬似言語）。
  * その へやを ぜんぶ クリアしたら 出さない。はじめての ぼうけんを えらべない せってい（config.js）でも 出さない */
-var LESSON_BRIDGES = { excel: "xl0" };
+var LESSON_BRIDGES = { excel: "xl0", fe_a: "fe0", fe_b: "feb0" };
 function lessonBridgeCard(subjectKey, box) {
   var key = LESSON_BRIDGES[subjectKey];
   var start = availableCourses().filter(function (c) { return c.lessons && c.lessons.some(function (s) { return s.key === key; }); })[0];

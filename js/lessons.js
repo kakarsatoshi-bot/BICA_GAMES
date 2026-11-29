@@ -479,6 +479,579 @@ var Lesson = (function () {
       nx.classList.add("ls-xl-next");
     },
 
+    /* ---------- IPA：2しんすうの ランプ ----------
+     * mode "onoff"（1つの ランプが つく・きえる）／"count"（0〜15 を かぞえる）、
+     * target（クリックで その かずを つくる）、show（[0,1,1,0] の ように ならべて 見せるだけ） */
+    bits: function (c, p) {
+      var box = el("div", "ls-bits", null, c.stage);
+      c.layer = box;
+      var weights = p.mode === "onoff" ? [1] : [8, 4, 2, 1];
+      var s = weights.map(function () { return 0; });
+      if (p.show) s = p.show.slice();
+      var row = el("div", "ls-bits-row", null, box);
+      var lamps = weights.map(function (w, i) {
+        var col = el("div", "ls-bit", null, row);
+        el("div", "ls-bit-w", p.mode === "onoff" ? "" : String(w), col);
+        var lamp = el("button", "ls-lamp", null, col);
+        lamp.type = "button";
+        lamp.setAttribute("aria-label", String(w));
+        el("div", "ls-bit-d", "0", col);
+        return { col: col, lamp: lamp };
+      });
+      var out = el("div", "ls-bits-out", null, box);
+      var formula = el("div", "ls-bits-formula", "", out);
+      var value = el("div", "ls-bits-value", "", out);
+      var goal = null;
+      function val() { return s.reduce(function (n, b, i) { return n + b * weights[i]; }, 0); }
+      function render() {
+        lamps.forEach(function (L, i) {
+          L.lamp.classList.toggle("on", !!s[i]);
+          L.col.querySelector(".ls-bit-d").textContent = String(s[i]);
+        });
+        var on = weights.filter(function (w, i) { return s[i]; });
+        if (p.mode === "onoff") { formula.textContent = s[0] ? "💡 ＝ 1" : "⚫ ＝ 0"; value.textContent = ""; return; }
+        if (p.show) { formula.textContent = s.join(""); value.textContent = "＝ ？"; return; }
+        formula.textContent = on.length ? on.join(" ＋ ") : "0";
+        value.textContent = "＝ " + val();
+      }
+      function setVal(n) { s = weights.map(function (w) { var b = n >= w ? 1 : 0; if (b) n -= w; return b; }); render(); }
+      render();
+      if (p.show) return;
+      if (p.mode === "onoff") {
+        c.loop(function () { s = [0]; render(); }, [[600, function () { s = [1]; render(); Sound.select(); }], [1100, function () { s = [0]; render(); }], [900, function () { s = [1]; render(); Sound.select(); }]], 1100);
+        return;
+      }
+      if (p.mode === "count") {
+        var list = [];
+        for (var n = 1; n <= 15; n++) (function (k) { list.push([k === 1 ? 500 : 750, function () { setVal(k); value.classList.remove("ls-flash"); void value.offsetWidth; value.classList.add("ls-flash"); }]); })(n);
+        c.loop(function () { setVal(0); }, list, 1500);
+        return;
+      }
+      /* やってみる：ランプを おして target を つくる */
+      goal = el("div", "ls-bits-goal", "🎯 " + p.target, box);
+      var want = weights.map(function (w) { return (p.target & w) ? 1 : 0; });
+      c.target = function () {
+        for (var i = 0; i < s.length; i++) if (s[i] !== want[i]) return lamps[i].lamp;
+        return lamps[0].lamp;
+      };
+      lamps.forEach(function (L, i) {
+        L.lamp.classList.add("ls-target");
+        L.lamp.addEventListener("click", function () {
+          if (cur.ok) return;
+          s[i] = s[i] ? 0 : 1;
+          Sound.select();
+          render();
+          if (val() === p.target) { goal.classList.add("ok"); c.done(); }
+        });
+      });
+    },
+
+    /* ---------- IPA：5だいそうち（データの ながれ） ---------- */
+    five: function (c) {
+      var box = el("div", "ls-five", null, c.stage);
+      c.layer = box;
+      function unit(pic, name, sub, x, y, cls) {
+        var u = el("div", "ls-unit " + (cls || ""), null, box);
+        el("div", "ls-unit-pic", pic, u);
+        el("div", "ls-unit-name", name, u);
+        if (sub) el("div", "ls-unit-sub", sub, u);
+        c.place(u, x, y);
+        return u;
+      }
+      var inp = unit("⌨️", "にゅうりょく", "入力装置", 12, 50);
+      var mem = unit("💾", "きおく", "記憶装置（メモリ）", 46, 26);
+      var cpu = unit("🧠", "CPU", "演算装置 ＋ 制御装置", 46, 76, "ls-unit-cpu");
+      var outp = unit("🖥️", "しゅつりょく", "出力装置", 84, 50);
+      [["➡", 28, 40], ["⬇", 52, 51], ["⬆", 40, 51], ["➡", 66, 40]].forEach(function (a) { c.place(el("div", "ls-five-arrow", a[0], box), a[1], a[2]); });
+      var dot = el("div", "ls-flyer ls-five-data", "📄", box);
+      var units = [inp, mem, cpu, mem, outp];
+      function lit(u) { [inp, mem, cpu, outp].forEach(function (x) { x.classList.toggle("on", x === u); }); }
+      var list = [];
+      units.forEach(function (u, i) {
+        list.push([i ? 900 : 300, function () {
+          var q = c.posOf(u);
+          dot.style.transitionDuration = i ? "700ms" : "0ms";
+          c.place(dot, q.x, q.y - 12);
+          lit(u);
+          if (u === cpu) c.pop("けいさん！", cpu);
+        }]);
+      });
+      c.loop(function () { lit(null); dot.style.transitionDuration = "0ms"; var q = c.posOf(inp); c.place(dot, q.x, q.y - 12); }, list, 1400);
+    },
+
+    /* ---------- なかまの はこへ わける（ドラッグ）。p.bins・p.items ---------- */
+    bins: function (c, p) {
+      var box = el("div", "ls-binsbox", null, c.stage);
+      c.layer = box;
+      var n = p.bins.length;
+      var bins = {};
+      p.bins.forEach(function (b, i) {
+        var d = el("div", "ls-bin", null, box);
+        el("div", "ls-bin-pic", b.pic, d);
+        el("div", "ls-bin-label", b.label, d);
+        el("div", "ls-bin-got", "", d);
+        c.place(d, (i + 0.5) * 100 / n, 74);
+        bins[b.key] = d;
+      });
+      var left = p.items.length;
+      var items = shuffleCopy(p.items);
+      items.forEach(function (it, i) {
+        var e = el("div", "ls-bin-item ls-target", it.pic, box);
+        e.dataset.multi = "1";
+        c.place(e, (i + 0.5) * 100 / items.length, 22);
+        c.draggable(e, function (x, y) {
+          var keys = Object.keys(bins);
+          for (var k = 0; k < keys.length; k++) {
+            var b = bins[keys[k]];
+            var q = c.posOf(b);
+            if (Math.abs(q.x - x) < 50 / n && Math.abs(q.y - y) < 22) {
+              if (keys[k] === it.bin) {
+                e.dataset.locked = "1";
+                e.classList.add("ls-gone");
+                b.querySelector(".ls-bin-got").textContent += it.pic;
+                b.classList.add("ls-bounce");
+                Sound.select();
+                c.after(300, function () { b.classList.remove("ls-bounce"); });
+                left--;
+                if (left === 0) c.done();
+                return true;
+              }
+              c.miss(bins[it.bin]);
+              return false;
+            }
+          }
+          return false;
+        });
+      });
+      c.target = function () { return box.querySelector(".ls-bin-item:not(.ls-gone)"); };
+    },
+
+    /* ---------- IPA：ネットワーク（IPアドレス・パケット・ルータ） ---------- */
+    packet: function (c, p) {
+      var box = el("div", "ls-net", null, c.stage);
+      c.layer = box;
+      var NODES = { pc: [10, 55], r1: [36, 55], r2: [62, 28], r3: [62, 82], sv: [89, 55] };
+      var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 100 100");
+      svg.setAttribute("preserveAspectRatio", "none");
+      svg.setAttribute("class", "ls-net-lines");
+      var lines = {};
+      [["pc", "r1"], ["r1", "r2"], ["r1", "r3"], ["r2", "sv"], ["r3", "sv"]].forEach(function (e) {
+        var l = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        l.setAttribute("x1", NODES[e[0]][0]); l.setAttribute("y1", NODES[e[0]][1]);
+        l.setAttribute("x2", NODES[e[1]][0]); l.setAttribute("y2", NODES[e[1]][1]);
+        l.setAttribute("vector-effect", "non-scaling-stroke");
+        svg.appendChild(l);
+        lines[e.join("-")] = l;
+      });
+      box.appendChild(svg);
+      function node(key, pic, tag) {
+        var n = el("div", "ls-node", null, box);
+        el("div", "ls-node-pic", pic, n);
+        if (tag) el("div", "ls-node-tag", tag, n);
+        c.place(n, NODES[key][0], NODES[key][1]);
+        return n;
+      }
+      var ADDR = "203.0.113.8";
+      var pc = node("pc", "💻", p.mode === "ip" ? "🏠 192.168.1.5" : "");
+      var r1 = node("r1", "📡", p.mode === "router" ? "ルータ" : "");
+      node("r2", "📡", "");
+      node("r3", "📡", "");
+      var sv = node("sv", "🖥️", p.mode === "packet" ? "" : "🏠 " + ADDR);
+      function path(keys) { return keys.map(function (k) { return NODES[k]; }); }
+      function travel(e, pts, step, then) {
+        pts.forEach(function (pt, i) {
+          c.after(i * step, function () { e.style.transitionDuration = i ? step + "ms" : "0ms"; c.place(e, pt[0], pt[1] - 9); });
+        });
+        if (then) c.after(pts.length * step, then);
+      }
+      function clearFly() { box.querySelectorAll(".ls-net-fly").forEach(function (x) { x.remove(); }); }
+      if (p.mode === "packet") {
+        var msg = el("div", "ls-net-msg", "こんにちは", box);
+        c.place(msg, 15, 22);
+        var got = el("div", "ls-net-msg ls-net-got", "", box);
+        c.place(got, 84, 22);
+        var arrived = [];
+        c.loop(function () { clearFly(); msg.style.opacity = 1; got.textContent = ""; arrived = []; }, [
+          [500, function () {
+            msg.style.opacity = .35;
+            ["こん", "にち", "は"].forEach(function (t, i) {
+              var e = el("div", "ls-flyer ls-net-fly ls-net-pkt", "📦" + t, box);
+              c.place(e, 10, 46);
+              var route = i === 1 ? ["pc", "r1", "r3", "sv"] : ["pc", "r1", "r2", "sv"];
+              c.after(i * 350, function () {
+                travel(e, path(route), 650, function () {
+                  e.remove();
+                  arrived[i] = t;
+                  /* とどいた じゅんばんは ばらばらでも、もとの じゅんに ならべなおす */
+                  got.textContent = ["こん", "にち", "は"].map(function (x, j) { return arrived[j] ? x : "□"; }).join("");
+                  if (arrived.filter(Boolean).length === 3) c.pop("✨ もとどおり", sv);
+                });
+              });
+            });
+          }]
+        ], 4200);
+        return;
+      }
+      var env = el("div", "ls-flyer ls-net-fly ls-net-env", "✉️", box);
+      el("span", "ls-net-to", "あて先 " + ADDR, env);
+      if (p.mode === "ip") {
+        c.loop(function () { sv.classList.remove("on"); env.style.transitionDuration = "0ms"; c.place(env, 10, 46); }, [
+          [400, function () { travel(env, path(["pc", "r1", "r2", "sv"]), 800, function () { sv.classList.add("on"); c.pop("📬 とどいた！", sv); }); }]
+        ], 4400);
+        return;
+      }
+      /* ルータ：あて先を みて、つぎの みちを えらぶ */
+      c.loop(function () {
+        env.style.transitionDuration = "0ms"; c.place(env, 10, 46);
+        Object.keys(lines).forEach(function (k) { lines[k].classList.remove("go", "no"); });
+        r1.classList.remove("on");
+      }, [
+        [400, function () { travel(env, path(["pc", "r1"]), 800); }],
+        [900, function () { r1.classList.add("on"); c.pop("❓ " + ADDR + " ➡ どっち？", r1); }],
+        [1300, function () { lines["r1-r2"].classList.add("go"); lines["r1-r3"].classList.add("no"); }],
+        [500, function () { travel(env, path(["r1", "r2", "sv"]), 800, function () { c.pop("📬", sv); }); }]
+      ], 3200);
+    },
+
+    /* ---------- IPA：データベースの ひょう ---------- */
+    table: function (c, p) {
+      var box = el("div", "ls-dbbox", null, c.stage);
+      c.layer = box;
+      el("div", "ls-db-name", "🗃️ せいと", box);
+      var t = el("div", "ls-db", null, box);
+      var head = ["ばんごう", "なまえ", "クラス"];
+      var data = [["1", "たなか", "1年IT"], ["2", "すずき", "2年IT"], ["3", "たなか", "1年SE"]];
+      var cells = [];   // cells[r][col]（r=0 は 見出し）
+      [head].concat(data).forEach(function (row, r) {
+        var tr = el("div", "ls-db-row" + (r ? "" : " head"), null, t);
+        cells.push(row.map(function (v, k) { var d = el("div", "ls-db-cell", v, tr); d.dataset.col = k; return d; }));
+      });
+      function clear() { t.querySelectorAll(".ls-db-cell").forEach(function (d) { d.classList.remove("hl", "bad", "good"); }); }
+      function col(k, cls) { cells.forEach(function (r) { r[k].classList.add(cls || "hl"); }); }
+      function row(r) { cells[r].forEach(function (d) { d.classList.add("hl"); }); }
+      if (p.show === "none") return;
+      if (p.target === "key") {
+        c.target = cells[0][0];
+        t.querySelectorAll(".ls-db-cell").forEach(function (d) {
+          d.classList.add("ls-pick");
+          d.addEventListener("click", function () {
+            if (cur.ok) return;
+            clear();
+            var k = +d.dataset.col;
+            if (k === 0) { col(0, "good"); cells[0][0].textContent = "🔑 ばんごう"; c.done(); return; }
+            col(k, "hl");
+            /* かぶっている データを 赤く（なまえ：たなか が 2人／クラス：ちがう人で おなじに なりうる） */
+            if (k === 1) { cells[1][1].classList.add("bad"); cells[3][1].classList.add("bad"); c.pop("❌ たなか が 2人", cells[3][1]); }
+            else c.pop("❌ かぶるかも", cells[2][2]);
+            c.miss(cells[0][0]);
+          });
+        });
+        return;
+      }
+      var list;
+      if (p.show === "row") list = [1, 2, 3].map(function (r, i) { return [i ? 900 : 300, function () { clear(); row(r); }]; });
+      else if (p.show === "col") list = [0, 1, 2].map(function (k, i) { return [i ? 900 : 300, function () { clear(); col(k); }]; });
+      else list = [
+        [400, function () { clear(); col(1); }],
+        [800, function () { cells[1][1].classList.add("bad"); cells[3][1].classList.add("bad"); c.pop("❌ おなじ なまえ", cells[3][1]); }],
+        [1300, function () { clear(); col(0, "good"); cells[0][0].textContent = "🔑 ばんごう"; c.pop("✅ ぜったい かぶらない", cells[0][0]); }]
+      ];
+      c.loop(function () { clear(); cells[0][0].textContent = "ばんごう"; }, list, 1600);
+    },
+
+    /* ---------- IPA：ロボットで アルゴリズム（じゅんじ・くりかえし・ぶんき・じぶんで くみたてる） ---------- */
+    robot: function (c, p) {
+      var box = el("div", "ls-robot", null, c.stage);
+      c.layer = box;
+      var COLS = 5, ROWS = 3;
+      var cfg = {
+        seq:   { start: [0, 1], goal: [3, 1], walls: [] },
+        loop:  { start: [0, 1], goal: [3, 1], walls: [] },
+        "if":  { start: [0, 1], goal: [3, 0], walls: [[2, 1]] },
+        build: { start: [0, 1], goal: [4, 1], walls: [[2, 1]] }
+      }[p.mode];
+      var grid = el("div", "ls-rb-grid", null, box);
+      var cellEls = {};
+      for (var y = 0; y < ROWS; y++) for (var x = 0; x < COLS; x++) {
+        var ce = el("div", "ls-rb-cell", null, grid);
+        cellEls[x + "," + y] = ce;
+      }
+      cfg.walls.forEach(function (w) { cellEls[w.join(",")].textContent = "🧱"; cellEls[w.join(",")].classList.add("wall"); });
+      cellEls[cfg.goal.join(",")].textContent = "⭐";
+      var bot = el("div", "ls-rb-bot", "🤖", grid);
+      var pos;
+      function put(xy, ms) {
+        pos = xy.slice();
+        bot.style.transitionDuration = (ms == null ? 350 : ms) + "ms";
+        bot.style.left = (xy[0] * 100 / COLS) + "%";
+        bot.style.top = (xy[1] * 100 / ROWS) + "%";
+      }
+      put(cfg.start, 0);
+      var prog = el("div", "ls-rb-prog", null, box);
+      var D = { "➡": [1, 0], "⬅": [-1, 0], "⬆": [0, -1], "⬇": [0, 1] };
+      function isWall(xy) { return cfg.walls.some(function (w) { return w[0] === xy[0] && w[1] === xy[1]; }); }
+      function line(text, cls) { return el("div", "ls-rb-line" + (cls ? " " + cls : ""), text, prog); }
+      function hl(lineEl) { prog.querySelectorAll(".ls-rb-line").forEach(function (l) { l.classList.toggle("now", l === lineEl); }); }
+
+      if (p.mode === "seq" || p.mode === "loop") {
+        var lines = p.mode === "seq" ? [line("1. ➡"), line("2. ➡"), line("3. ➡")] : [line("🔁 3かい くりかえす", "block"), line("　➡", "inner")];
+        var count = p.mode === "loop" ? el("div", "ls-rb-count", "", prog) : null;
+        var list = [];
+        for (var i = 0; i < 3; i++) (function (k) {
+          list.push([k ? 800 : 500, function () {
+            hl(p.mode === "seq" ? lines[k] : lines[1]);
+            if (count) count.textContent = (k + 1) + " / 3";
+            put([pos[0] + 1, pos[1]]);
+            Sound.select();
+            if (k === 2) c.after(400, function () { c.pop("⭐", bot); });
+          }]);
+        })(i);
+        c.loop(function () { put(cfg.start, 0); hl(null); if (count) count.textContent = ""; }, list, 1500);
+        return;
+      }
+      if (p.mode === "if") {
+        var L1 = line("1. ➡"), L2 = line("2. もし まえが 🧱 なら ⬆", "cond"), L3 = line("3. ➡"), L4 = line("4. ➡");
+        c.loop(function () { put(cfg.start, 0); hl(null); }, [
+          [500, function () { hl(L1); put([1, 1]); Sound.select(); }],
+          [800, function () { hl(L2); c.pop("❓ 🧱 ある？ ➡ はい", bot); }],
+          [1100, function () { put([1, 0]); Sound.select(); }],
+          [800, function () { hl(L3); put([2, 0]); Sound.select(); }],
+          [800, function () { hl(L4); put([3, 0]); Sound.select(); c.after(400, function () { c.pop("⭐", bot); }); }]
+        ], 1500);
+        return;
+      }
+      /* じぶんで くみたてる */
+      var list2 = el("div", "ls-rb-list", null, prog);
+      var cmds = [];
+      function renderList() {
+        list2.innerHTML = "";
+        if (!cmds.length) el("span", "ls-rb-empty", "？", list2);
+        cmds.forEach(function (k) { el("span", "ls-rb-chip", k, list2); });
+      }
+      renderList();
+      var pad = el("div", "ls-rb-pad", null, prog);
+      var running = false;
+      function btn(label, fn, cls) {
+        var b = el("button", "ls-keybtn ls-rb-btn" + (cls ? " " + cls : ""), label, pad);
+        b.type = "button";
+        b.addEventListener("click", function () { if (!cur.ok && !running) fn(); });
+        return b;
+      }
+      ["⬆", "⬇", "⬅", "➡"].forEach(function (k) { btn(k, function () { if (cmds.length < 10) { cmds.push(k); Sound.select(); renderList(); } }); });
+      btn("⌫", function () { cmds.pop(); renderList(); }, "del");
+      var run = btn("▶ じっこう", function () { exec(); }, "run");
+      c.target = function () { return cmds.length ? run : pad.querySelector(".ls-rb-btn"); };
+      pad.querySelectorAll(".ls-rb-btn").forEach(function (b) { b.classList.add("ls-target"); });
+      function exec() {
+        if (!cmds.length) { c.miss(pad.querySelector(".ls-rb-btn")); return; }
+        running = true;
+        var chips = list2.querySelectorAll(".ls-rb-chip");
+        var i = 0;
+        function stepOne() {
+          if (!c.live()) return;
+          chips.forEach(function (ch, j) { ch.classList.toggle("now", j === i); });
+          if (i >= cmds.length) {
+            running = false;
+            if (pos[0] === cfg.goal[0] && pos[1] === cfg.goal[1]) { c.done(); return; }
+            fail("❓ ⭐ に とどかない");
+            return;
+          }
+          var d = D[cmds[i]], nx = [pos[0] + d[0], pos[1] + d[1]];
+          if (nx[0] < 0 || nx[1] < 0 || nx[0] >= COLS || nx[1] >= ROWS || isWall(nx)) {
+            running = false;
+            bot.classList.add("ls-bump");
+            fail(isWall(nx) ? "💥 🧱" : "💥");
+            return;
+          }
+          put(nx);
+          Sound.select();
+          i++;
+          c.after(450, stepOne);
+        }
+        function fail(msg) {
+          c.pop(msg, bot);
+          c.miss(run);
+          c.after(900, function () { bot.classList.remove("ls-bump"); put(cfg.start, 200); chips.forEach(function (ch) { ch.classList.remove("now"); }); });
+        }
+        stepOne();
+      }
+    },
+
+    /* ---------- 科目B：擬似言語を 1ぎょうずつ うごかす ----------
+     * 左に プログラム、右に へんすうの はこ・配列・トレース表。
+     * 👀 みる：p.run を じゅんに じどうで うごかす（くりかえし）
+     * ✋ やってみる：「▶ つぎの ぎょう」で 1つずつ。ask の ある 行では、うごかす まえに あたいを あてる
+     * ❓ クイズ：p.state の ようすを 見せるだけ（"?" の はこを こたえる） */
+    code: function (c, p) {
+      var box = el("div", "ls-pc", null, c.stage);
+      c.layer = box;
+      var codeBox = el("div", "ls-pc-code", null, box);
+      /* いちばん ながい 行に あわせて 字の 大きさを きめる（半角は 全角の 半分くらい） */
+      var longest = Math.max.apply(null, p.code.map(function (t) {
+        var w = 0;
+        for (var k = 0; k < t.length; k++) w += t.charCodeAt(k) < 0x80 ? 0.56 : 1;
+        return w;
+      }));
+      codeBox.style.fontSize = Math.min(4.2, 57 / Math.max(longest + 1.4, 1)) + "cqw";
+      var lines = p.code.map(function (t) {
+        var ln = el("div", "ls-pc-line", null, codeBox);
+        el("span", "ls-pc-mark", "", ln);
+        el("span", "ls-pc-text", t || " ", ln);
+        return ln;
+      });
+      var side = el("div", "ls-pc-side", null, box);
+      var varsBox = el("div", "ls-pc-vars", null, side);
+      var arrBox = el("div", "ls-pc-arrs", null, side);
+      var tableBox = p.table ? el("div", "ls-pc-table", null, side) : null;
+      var ctrl = el("div", "ls-pc-ctrl", null, side);
+      var vars = {}, arrs = {}, values = {};
+
+      function setVar(name, v, quiet) {
+        var b = vars[name];
+        if (!b) {
+          b = vars[name] = el("div", "ls-pc-var", null, varsBox);
+          el("div", "ls-pc-var-name", name, b);
+          el("div", "ls-pc-var-box", null, b);
+        }
+        var inner = b.querySelector(".ls-pc-var-box");
+        var old = inner.querySelector(".ls-pc-val:not(.ls-old)");
+        if (old && !quiet && String(values[name]) !== String(v)) {
+          old.classList.add("ls-old");   /* まえの あたいは とんで きえる（うわがき） */
+          c.after(500, function () { old.remove(); });
+        } else if (old) old.remove();
+        var nv = el("span", "ls-pc-val" + (quiet ? "" : " ls-new") + (v === "?" ? " ls-q" : ""), String(v), inner);
+        values[name] = v;
+        b.classList.toggle("ls-unset", v === "―");
+        return nv;
+      }
+      function setArr(name, list) {
+        var a = arrs[name];
+        if (!a) {
+          a = arrs[name] = { el: el("div", "ls-pc-arr", null, arrBox), cells: [] };
+          el("div", "ls-pc-var-name", name, a.el);
+        }
+        var row = a.el.querySelector(".ls-pc-arr-row") || el("div", "ls-pc-arr-row", null, a.el);
+        row.innerHTML = "";
+        a.cells = list.map(function (v, i) {
+          var cell = el("div", "ls-pc-cell", null, row);
+          el("div", "ls-pc-cell-v", String(v), cell);
+          el("div", "ls-pc-cell-i", "[" + (i + 1) + "]", cell);
+          return cell;
+        });
+      }
+      function setElem(name, idx, v) {
+        var cell = arrs[name].cells[idx - 1];
+        var vEl = cell.querySelector(".ls-pc-cell-v");
+        vEl.textContent = String(v);
+        vEl.classList.remove("ls-new"); void vEl.offsetWidth; vEl.classList.add("ls-new");
+      }
+      function point(name, idx) {
+        Object.keys(arrs).forEach(function (k) { arrs[k].cells.forEach(function (cl, i) { cl.classList.toggle("on", k === name && i === idx - 1); }); });
+      }
+      function addRow() {
+        if (!tableBox) return;
+        var tr = el("div", "ls-pc-tr", null, tableBox);
+        p.table.forEach(function (k) { el("div", "ls-pc-td", values[k] == null ? "" : String(values[k]), tr); });
+        tr.classList.add("ls-new");
+        /* 古い 行は 上から けして、さいごの 4行だけ のこす */
+        var rows = tableBox.querySelectorAll(".ls-pc-tr:not(.ls-pc-th)");
+        if (rows.length > 4) rows[0].remove();
+      }
+      function resetAll() {
+        varsBox.innerHTML = ""; arrBox.innerHTML = "";
+        vars = {}; arrs = {}; values = {};
+        if (tableBox) {
+          tableBox.innerHTML = "";
+          var th = el("div", "ls-pc-tr ls-pc-th", null, tableBox);
+          p.table.forEach(function (k) { el("div", "ls-pc-td", k, th); });
+        }
+        lines.forEach(function (l) { l.classList.remove("now", "skip"); l.querySelector(".ls-pc-mark").textContent = ""; });
+        box.querySelectorAll(".ls-pc-cond, .ls-pc-note").forEach(function (x) { x.remove(); });
+      }
+      function bubble(cls, text, anchor) {
+        box.querySelectorAll("." + cls).forEach(function (x) { x.remove(); });
+        var b = el("div", cls, text, anchor);
+        if (cls === "ls-pc-cond") b.classList.add(/いいえ|❌/.test(text) ? "no" : "yes");
+        return b;
+      }
+      /* 1つの うごきを する */
+      function apply(ev) {
+        lines.forEach(function (l, i) {
+          l.classList.toggle("now", i === ev.line);
+          l.querySelector(".ls-pc-mark").textContent = i === ev.line ? "▶" : "";
+        });
+        if (ev.skip) ev.skip.forEach(function (i) { lines[i].classList.add("skip"); });
+        if (ev.arr) Object.keys(ev.arr).forEach(function (k) { setArr(k, ev.arr[k]); });
+        if (ev.point) Object.keys(ev.point).forEach(function (k) { point(k, ev.point[k]); });
+        else point(null, 0);
+        if (ev.seta) Object.keys(ev.seta).forEach(function (k) { setElem(k, ev.seta[k][0], ev.seta[k][1]); });
+        if (ev.set) Object.keys(ev.set).forEach(function (k) { setVar(k, ev.set[k]); });
+        if (ev.cond) bubble("ls-pc-cond", ev.cond, lines[ev.line]);
+        else box.querySelectorAll(".ls-pc-cond").forEach(function (x) { x.remove(); });
+        if (ev.note) bubble("ls-pc-note", "💬 " + ev.note, side);
+        else box.querySelectorAll(".ls-pc-note").forEach(function (x) { x.remove(); });
+        if (ev.row) addRow();
+      }
+
+      resetAll();
+      if (p.state) {
+        Object.keys(p.state.arr || {}).forEach(function (k) { setArr(k, p.state.arr[k]); });
+        Object.keys(p.state.vars || {}).forEach(function (k) { setVar(k, p.state.vars[k], true); });
+        return;
+      }
+      if (!c.isDo) {
+        var list = p.run.map(function (ev, i) { return [i ? 1300 : 500, function () { apply(ev); if (ev.set || ev.seta) Sound.select(); }]; });
+        c.loop(resetAll, list, 2000);
+        return;
+      }
+      /* やってみる：1ぎょうずつ */
+      var pos = 0;
+      var next = el("button", "ls-keybtn ls-pc-next", "▶ つぎの ぎょう", ctrl);
+      next.type = "button";
+      next.classList.add("ls-target");
+      var askBox = el("div", "ls-pc-ask hidden", null, ctrl);
+      c.target = function () { return askBox.classList.contains("hidden") ? next : askBox.querySelector(".ls-pc-choice:not(:disabled)"); };
+      function showAsk(ev) {
+        /* その 行を しめしてから、うごかす まえに あてる */
+        lines.forEach(function (l, i) { l.classList.toggle("now", i === ev.line); l.querySelector(".ls-pc-mark").textContent = i === ev.line ? "▶" : ""; });
+        next.classList.add("hidden");
+        askBox.classList.remove("hidden");
+        askBox.innerHTML = "";
+        el("div", "ls-pc-ask-q", "❓ " + ev.ask.q, askBox);
+        var row = el("div", "ls-pc-ask-row", null, askBox);
+        ev.ask.choices.forEach(function (ch, i) {
+          var b = el("button", "ls-pc-choice", ch, row);
+          b.type = "button";
+          b.addEventListener("click", function () {
+            if (cur.ok) return;
+            if (i === ev.ask.a) {
+              Sound.correct();
+              askBox.classList.add("hidden");
+              next.classList.remove("hidden");
+              apply(ev);
+              pos++;
+              if (pos >= p.run.length) finishRun();
+            } else {
+              b.disabled = true;
+              b.classList.add("wrong");
+              c.miss(row.children[ev.ask.a]);
+            }
+          });
+        });
+      }
+      function finishRun() { next.classList.add("hidden"); c.done(); }
+      next.addEventListener("click", function () {
+        if (cur.ok || pos >= p.run.length) return;
+        var ev = p.run[pos];
+        if (ev.ask) { showAsk(ev); return; }
+        apply(ev);
+        if (ev.set || ev.seta) Sound.select();
+        pos++;
+        if (pos >= p.run.length) finishRun();
+      });
+    },
+
     /* マウスを うごかす ➡ やじるしが うごく */
     mouseMove: function (c) {
       c.monitor();

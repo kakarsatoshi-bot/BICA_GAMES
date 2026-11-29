@@ -1504,3 +1504,16 @@ tr.vx-jump td, tr.vx-jump th { border-top: 3px double #888 !important; }
   #screen-battle .battle-body.vis-side .vis { justify-content: flex-start; }
   #screen-battle .battle-body.vis-side .choices { grid-template-columns: 1fr !important; }
 }
+/* ===== IPA の問題の見た目（言葉は変えない） ===== */
+.q-blank { display: inline-block; border: 2px solid #ffd23b; background: rgba(255, 210, 59, .16); color: #ffd23b; border-radius: 3px; padding: 0 2px; margin: 0 1px; line-height: 1.25; white-space: pre; font-weight: bold; }
+.passage-text .p-head { color: var(--key); font-weight: bold; }
+.code-lines { counter-reset: cl; padding-left: 0; }
+.code-lines .cl { counter-increment: cl; }
+.code-lines .cl::before { content: counter(cl); display: inline-block; width: 2.4em; margin-right: .8em; padding-right: .4em; text-align: right; color: #5a5a88; border-right: 1px solid #2a2a50; user-select: none; }
+.code-lines .c-ind { background-image: repeating-linear-gradient(90deg, rgba(160, 160, 220, .28) 0 1px, transparent 1px 2ch); }
+.code-lines .c-kw { color: #ff9fd0; font-weight: bold; }
+.code-lines .c-def { color: #6ee7ff; font-weight: bold; }
+.code-lines .c-op { color: #ffd23b; }
+.code-lines .c-cmt { color: #7fa37f; font-style: italic; }
+.code-lines .c-head { color: var(--key); font-weight: bold; }
+.passage-choice-table .passage-table tr:first-child th:not(:first-child) { color: #ffd23b; }
