@@ -253,6 +253,7 @@ var GachaFx = (function () {
       btn.type = "button";
       btn.onclick = function (e) { e.stopPropagation(); go(); };
       skipFn = go;
+      Sound.playBgm(null);   // 結果が 出た 瞬間に 曲を 止めて、下の ジングルを 聞かせる
       if (r === "super") {
         Sound.fanfare(); later(function () { Sound.shiny(); }, 500);
         Juice.confetti(90);

@@ -356,7 +356,7 @@ function show(id) {
   if (typeof GachaFx !== "undefined") GachaFx.close();
   /* バトルの外では、ステージの粒を止めて、マップの曲にもどす（リザルトは無音でジングルを聞かせる） */
   if (id !== "screen-battle") { Fx.stopAmbient(); Fx.cancel(); }
-  if (id !== "screen-battle" && id !== "screen-result") Sound.playBgm("menu");
+  if (id !== "screen-battle" && id !== "screen-result") Sound.playBgm(id === "screen-gacha" ? "gacha" : "menu");   // ガチャの 画面は ガチャの 曲
 }
 function toast(msg) {
   var t = $("#toast");
@@ -971,8 +971,11 @@ function examTimeUp() {
 
 function setStageTheme(theme) {
   battle.theme = theme;
+  /* 世界の あかり：クエストの ★ が ふえるほど 色が もどり、自販機 → 街灯 → 遠くの 窓 の 順に ともる */
+  var qs = battle.mode === "quest" && battle.quest ? save.quests[battle.quest.id] : null;
+  StageBg.setLight(battle.mode === "quest" ? [0.45, 0.65, 0.82, 1][Math.min(3, (qs && qs.stars) || 0)] : 0.82);
   StageBg.draw($("#stage-bg"), theme);
-  Fx.ambient(theme);
+  Fx.stopAmbient();   // 粒（ほたる・花びら）は 背景が 自分で 描く
 }
 
 function battleBgm() {
@@ -1350,7 +1353,7 @@ function showTurn() {
 
   /* もぎけんていは出現メッセージなしでテンポよく出題する */
   if (battle.mode === "exam") {
-    drawSprite(canvas, m.shape, m.palette, 9);
+    StageBg.setEnemy(canvas, m.shape, m.palette);
     setEnemyAnim("spawn");
     tag.textContent = m.name;
     tag.classList.remove("shiny");
@@ -1364,7 +1367,7 @@ function showTurn() {
 
   function appear() {
     if (!battleLive(b, turn)) return;
-    drawSprite(canvas, m.shape, m.palette, bossLike ? 12 : 9);
+    StageBg.setEnemy(canvas, m.shape, m.palette);
     setEnemyAnim(enteringBoss ? "spawn-boss" : "spawn");
     tag.textContent = (battle.isShiny ? "✨ " : "") + m.name;
     tag.classList.toggle("shiny", battle.isShiny);
@@ -3405,14 +3408,18 @@ function doGacha(times) {
   syncNow();
   renderGacha();
   Sound.encounter();
+  /* 引いている あいだは、せり上がる 曲（gachaRoll）。結果が 出る 瞬間に 止まり（js/gacha_fx.js）、カードを 見る ときに ガチャの 曲へ もどる */
+  Sound.playBgm("gachaRoll");
   /* 演出（js/gacha_fx.js）：せつぞく・ダウンロード → 1つずつ 復号して登場 → 解説カード */
   GachaFx.intro(results, function () { revealGachaResult(results, 0); });
 }
 function revealGachaResult(results, idx) {
+  Sound.playBgm("gachaRoll");
   GachaFx.reveal(results[idx], { index: idx, total: results.length }, function () { showGachaResult(results, idx); });
 }
 /* ガチャの結果を1つずつ見せる（つぎへ で次の結果。確認クイズは 引いたあとだけ メダルが もらえる） */
 function showGachaResult(results, idx) {
+  Sound.playBgm("gacha");
   var res = results[idx];
   var next = idx + 1 < results.length ? { label: "▶ つぎへ（" + (idx + 2) + "/" + results.length + "）", onClick: function () { closeCard(); revealGachaResult(results, idx + 1); } }
     : save.medals >= GACHA_COST * results.length ? { replay: true, label: "🎰 もう1回 " + results.length + "かい ひく（" + GACHA_COST * results.length + " メダル）", onClick: function () { closeCard(); doGacha(results.length); } }
@@ -4154,7 +4161,7 @@ function openBestiary() {
 
     var shinyPal = save.shinyMonsters[m.name];
     var cv = document.createElement("canvas");
-    if (seen) drawSprite(cv, m.shape, shinyPal || m.palette, 5);
+    if (seen) drawSprite(cv, m.shape, shinyPal || m.palette, 40 / 12);   // ずかんの ます目は 40px
 
     var info = document.createElement("div");
     info.className = "bestiary-info";
@@ -4429,6 +4436,7 @@ window.addEventListener("DOMContentLoaded", function () {
   });
 
   /* タイトルのデコ用モンスター */
+  StageBg.backdrop($("#world-backdrop"));
   drawSprite($("#title-sprite-1"), "slime", "green", 6);
   drawSprite($("#title-sprite-2"), "dragon", "red", 6);
   drawSprite($("#title-sprite-3"), "ghost", "pink", 6);

@@ -189,6 +189,8 @@ function itemDef(key) {
 }
 /* そうびの アイコンを canvas に描く（もっていないものは 影だけ） */
 function drawItemIcon(canvas, item, scale, silhouette) {
+  /* 高解像度の ドット絵（js/pixelicons.js、24×24）。大きさは まえと 同じ scale×10 ピクセル */
+  if (typeof PixelIcon !== "undefined" && PixelIcon.item(canvas, item.shape, item.colors, 10 * scale, silhouette)) return;
   var rows = ITEM_SHAPES[item.shape];
   canvas.width = 10 * scale;
   canvas.height = 10 * scale;
