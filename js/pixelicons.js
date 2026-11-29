@@ -12,6 +12,9 @@ var PixelIcon = (function () {
   var P = PixelArt, ramp = P.ramp, mix = P.mix, N = 24, WHITE = "#fbfbff", DARK = P.DARK;
   var SELECTOR = ".menu-icon, .course-icon";
   var INLINE_SELECTOR = ".hearts, .quest-stars, .result-star";
+  /* 見出し・ボタン：文の 先頭などに ある 絵文字を、文字と 同じ 高さの ドット絵に する */
+  var LABEL_SELECTOR = "h2, .window-title, .gacha-medals, .medal-chip, #btn-bestiary, #btn-achievements, #btn-feedback, #avatar-random, " +
+    ".gfx-term-title, .gfx-dl-label, .gfx-decode-label";
 
   function over(b, x, y, c) {
     x = Math.floor(x); y = Math.floor(y);
@@ -177,8 +180,173 @@ var PixelIcon = (function () {
     /* たす */
     "➕": function (b) {
       b.group(ramp(GREEN), 2.5, function (m) { m.R(9, 3, 6, 18); m.R(3, 9, 18, 6); });
+    },
+    /* まなびメダル */
+    "🪙": function (b) {
+      b.group(ramp(GOLD), 4, function (m) { m.E(12, 12, 10, 10); });
+      P.ring({ fillRect: function (x, y) { over(b, x, y, mix(GOLD, "#1b1238", 0.35)); } }, 12, 12, 7, 7, "", 1);
+      b.rect(11, 8, 2, 8, "#fff3c4"); b.rect(8, 11, 8, 2, "#fff3c4");
+    },
+    /* じっせき：メダル */
+    "🏅": function (b) {
+      b.group(ramp(BLUE), 1.6, function (m) { m.P([[6, 1], [11, 1], [13, 10], [9, 10]]); });
+      b.group(ramp(RED), 1.6, function (m) { m.P([[18, 1], [13, 1], [11, 10], [15, 10]]); });
+      b.group(ramp(GOLD), 3.5, function (m) { m.E(12, 15.5, 7, 7); });
+      b.rect(11, 13, 2, 5, "#fff3c4"); b.rect(9, 15, 6, 1, "#fff3c4");
+    },
+    /* ずかん・解説：ひらいた 本 */
+    "📖": function (b) {
+      b.group(ramp(BLUE), 2, function (m) { m.P([[1, 6], [12, 9], [23, 6], [23, 21], [12, 23], [1, 21]]); });
+      b.group(ramp("#f4f1e6", "#5a5a8a"), 2.5, function (m) { m.P([[2.5, 5], [11.5, 7.5], [11.5, 20.5], [2.5, 18.5]]); });
+      b.group(ramp("#f4f1e6", "#5a5a8a"), 2.5, function (m) { m.P([[21.5, 5], [12.5, 7.5], [12.5, 20.5], [21.5, 18.5]]); });
+      for (var y = 9; y < 18; y += 3) { b.line(4, y, 9, y + 1, "#9a94b0"); b.line(15, y + 1, 20, y, "#9a94b0"); }
+    },
+    /* ご意見箱：ポスト */
+    "📮": function (b) {
+      b.group(ramp(STONE), 1.6, function (m) { m.R(10, 16, 4, 7); });
+      b.group(ramp(RED), 3, function (m) { m.E(12, 8, 7.5, 6); m.R(4.5, 8, 15, 10); });
+      b.rect(7, 8, 10, 2, "#2a1420"); b.rect(8, 12, 8, 4, WHITE); b.rect(9, 13, 6, 1, "#9a94b0");
+    },
+    /* おまかせ：サイコロ */
+    "🎲": function (b) {
+      b.group(ramp("#f2f2f8", "#4a4a7a", "#ffffff"), 3, function (m) { m.R(3, 3, 18, 18); });
+      [[7, 7], [16, 7], [12, 12], [7, 16], [16, 16]].forEach(function (q) { b.rect(q[0], q[1], 2, 2, "#2a2440"); });
+    },
+    /* データの はこ */
+    "📦": function (b) {
+      b.group(ramp("#c9925a"), 2.5, function (m) { m.R(3, 8, 18, 14); });
+      b.group(ramp("#dfae76"), 1.6, function (m) { m.P([[3, 8], [7, 3], [17, 3], [21, 8]]); });
+      b.rect(11, 3, 2, 12, "#f0dcb0");
+    },
+    /* せつぞく：アンテナ */
+    "📡": function (b) {
+      b.group(ramp(STONE), 1.6, function (m) { m.S(11, 14, 8, 22, 2); m.S(11, 14, 15, 22, 2); m.R(6, 21, 12, 2); });
+      b.group(ramp("#dfe3ee", "#4a4a7a"), 3, function (m) { m.P([[2, 9], [15, 20], [13, 22], [4, 18], [1, 12]]); });
+      b.line(8, 14, 14, 8, DARK); b.rect(14, 6, 2, 2, RED);
+      for (var a = 0; a < 8; a++) { var t = -0.2 - a * 0.18; b.set(15 + Math.cos(t) * 5, 7 + Math.sin(t) * 5, "#6fc8ff"); b.set(15 + Math.cos(t) * 8, 7 + Math.sin(t) * 8, "#6fc8ff"); }
+    },
+    /* ヒント：でんきゅう */
+    "💡": function (b) {
+      b.group(ramp("#ffd84a", "#b06a1a", "#ffffff"), 4, function (m) { m.E(12, 9.5, 7, 7.5); m.R(9, 14, 6, 4); });
+      b.group(ramp(STONE), 1.4, function (m) { m.R(9, 17, 6, 5); });
+      b.rect(9, 19, 6, 1, "#5a6078"); b.rect(11, 22, 2, 1, "#5a6078");
+      b.set(9, 6, WHITE); b.set(10, 5, WHITE); b.set(9, 7, WHITE);
+    },
+    /* クイズ：はてな */
+    "❓": function (b) {
+      b.group(ramp(RED), 1.8, function (m) { m.S(7, 8, 9, 4.5, 3.4); m.S(9, 4.5, 14, 3.5, 3.4); m.S(14, 3.5, 17, 7, 3.4); m.S(17, 7, 12.5, 12, 3.4); m.S(12.5, 12, 12.5, 15, 3.4); m.E(12.5, 20, 2.3, 2.3); });
     }
   };
+
+  /* ---------- そうびの アイコン（24×24）。c = [本体色, かげ色, アクセント色]（js/items.js の colors） ---------- */
+  var ITEMS = {
+    knife: function (b, c) {
+      b.group(ramp(c[2]), 1.6, function (m) { m.S(4, 20, 9, 15, 3.2); });
+      b.group(ramp(c[1]), 1.4, function (m) { m.S(7, 11, 13, 17, 2.4); });
+      b.group(ramp(c[0]), 2, function (m) { m.P([[9, 13], [18, 3], [21, 3], [21, 6], [11, 15]]); });
+    },
+    sword: function (b, c) {
+      b.group(ramp(c[2]), 1.6, function (m) { m.S(3.5, 20.5, 8, 16, 2.8); m.E(3, 21, 2, 2); });
+      b.group(ramp(c[1]), 1.5, function (m) { m.S(5.5, 11, 13, 18.5, 2.6); });
+      b.group(ramp(c[0]), 2, function (m) { m.P([[8.5, 13.5], [19, 3], [22.5, 1.5], [21, 5], [10.5, 15.5]]); });
+      b.line(11, 13, 19, 5, WHITE);
+    },
+    spear: function (b, c) {
+      b.group(ramp(c[2]), 1.4, function (m) { m.S(2, 22, 16, 8, 2.2); });
+      b.group(ramp(c[0]), 2, function (m) { m.P([[13.5, 8], [18, 3], [22.5, 1.5], [21, 6], [16, 10.5]]); });
+      b.rect(13, 9, 2, 2, c[1]);
+    },
+    bow: function (b, c) {
+      b.line(7, 3, 7, 21, "#e8e8f4");
+      b.group(ramp(c[0]), 1.6, function (m) { m.S(7, 3, 15, 6, 2.6); m.S(15, 6, 18, 12, 2.6); m.S(18, 12, 15, 18, 2.6); m.S(15, 18, 7, 21, 2.6); });
+      b.group(ramp(c[2]), 1.4, function (m) { m.S(17, 10, 17, 14, 3.4); });
+      b.rect(3, 12, 13, 1, c[1]); b.rect(2, 11, 2, 3, c[1]);
+    },
+    whip: function (b, c) {
+      b.group(ramp(c[0]), 1.4, function (m) { m.S(8, 16, 13, 8, 2.2); m.S(13, 8, 19, 5, 2.2); m.S(19, 5, 21, 10, 2.2); m.S(21, 10, 17, 14, 2.2); m.S(17, 14, 14, 12, 2); });
+      b.group(ramp(c[2]), 1.6, function (m) { m.S(3, 21, 8, 16, 3.4); });
+    },
+    staff: function (b, c) {
+      b.group(ramp(c[2]), 1.4, function (m) { m.S(4, 22, 15, 9, 2.4); });
+      b.group(ramp(c[1]), 1.4, function (m) { m.S(13, 9, 14, 3, 2); m.S(15, 11, 21, 10, 2); });
+      b.group(ramp(c[0]), 3, function (m) { m.E(18, 6, 4, 4); });
+      b.set(16, 4, WHITE); b.set(17, 4, WHITE); b.set(16, 5, WHITE);
+    },
+    boomerang: function (b, c) {
+      b.group(ramp(c[0]), 2.4, function (m) { m.S(4, 6, 12, 17, 4.6); m.S(12, 17, 20, 6, 4.6); });
+      b.group(ramp(c[2]), 1.6, function (m) { m.E(4, 6, 2.4, 2.4); m.E(20, 6, 2.4, 2.4); });
+    },
+    axe: function (b, c) {
+      b.group(ramp(c[2]), 1.4, function (m) { m.S(4, 22, 16, 6, 2.6); });
+      b.group(ramp(c[0]), 2.4, function (m) { m.P([[11, 5], [16, 1.5], [22, 5], [22.5, 12], [17, 13], [18, 8], [14, 9]]); });
+      b.line(20, 5, 21, 11, WHITE);
+    },
+    shield: function (b, c) {
+      b.group(ramp(c[1]), 2, function (m) { m.P([[3, 2], [21, 2], [21, 12], [12, 23], [3, 12]]); });
+      b.group(ramp(c[0]), 3, function (m) { m.P([[5, 4], [19, 4], [19, 11.5], [12, 20.5], [5, 11.5]]); });
+      b.rect(11, 6, 2, 11, c[2]); b.rect(7, 9, 10, 2, c[2]);
+    },
+    armor: function (b, c) {
+      b.group(ramp(c[0]), 3, function (m) { m.P([[5, 4], [9, 2.5], [12, 6], [15, 2.5], [19, 4], [22, 9], [18, 10.5], [18, 22], [6, 22], [6, 10.5], [2, 9]]); });
+      b.rect(7, 16, 10, 1, c[1]); b.rect(7, 19, 10, 1, c[1]); b.line(9, 4, 12, 8, c[1]); b.line(15, 4, 12, 8, c[1]);
+      b.rect(11, 10, 2, 3, c[2]); b.set(11, 10, WHITE);
+    },
+    cape: function (b, c) {
+      b.group(ramp(c[0]), 3.5, function (m) { m.P([[7, 3], [17, 3], [22, 21], [17, 19], [12, 22.5], [7, 19], [2, 21]]); });
+      b.line(9, 7, 7, 18, c[1]); b.line(15, 7, 17, 18, c[1]); b.line(12, 6, 12, 20, c[1]);
+      b.group(ramp(c[2]), 1.4, function (m) { m.R(8, 2, 8, 3); });
+    },
+    ring: function (b, c) {
+      b.group(ramp(c[0]), 2, function (m) { m.E(12, 15, 7.4, 7.4); });
+      b.ell(12, 15, 4, 4, null);
+      b.group(ramp(c[2]), 2, function (m) { m.P([[8.5, 6], [12, 2], [15.5, 6], [12, 10]]); });
+      b.set(11, 4, WHITE); b.set(12, 4, WHITE);
+    },
+    feather: function (b, c) {
+      b.group(ramp(c[0]), 2.6, function (m) { m.P([[5, 20], [8, 10], [15, 3], [21, 2.5], [20, 9], [13, 16]]); });
+      b.line(3, 22, 18, 6, c[2]); b.line(9, 13, 12, 12, c[1]); b.line(12, 9, 16, 9, c[1]); b.line(10, 16, 14, 14, c[1]);
+    },
+    book: function (b, c) {
+      b.group(ramp(c[0]), 2.5, function (m) { m.R(4, 2, 16, 20); });
+      b.rect(4, 2, 2, 20, c[1]); b.rect(6, 19, 14, 2, WHITE); b.rect(6, 20, 14, 1, "#c8c8dc");
+      b.rect(9, 6, 8, 5, c[2]); b.rect(10, 8, 6, 1, c[1]);
+    },
+    glasses: function (b, c) {
+      b.group(ramp(c[0]), 1.6, function (m) { m.E(6.5, 13, 5, 5); m.E(17.5, 13, 5, 5); m.R(10, 12, 4, 2); m.S(2, 11, 1, 8, 1.6); m.S(22, 11, 23, 8, 1.6); });
+      b.ell(6.5, 13, 3, 3, c[2]); b.ell(17.5, 13, 3, 3, c[2]);
+      b.set(5, 11, WHITE); b.set(16, 11, WHITE);
+    },
+    amulet: function (b, c) {
+      for (var a = 0; a <= 20; a++) { var t = a / 20 * Math.PI; b.set(12 - Math.cos(t) * 7, 9 - Math.sin(t) * 7, c[1]); }
+      b.line(5, 9, 10, 12, c[1]); b.line(19, 9, 14, 12, c[1]);
+      b.group(ramp(c[0]), 3, function (m) { m.P([[12, 9.5], [17.5, 15.5], [12, 22.5], [6.5, 15.5]]); });
+      b.rect(11, 14, 2, 3, c[2]); b.set(10, 13, WHITE);
+    },
+    boots: function (b, c) {
+      b.group(ramp(c[0]), 3, function (m) { m.P([[7, 3], [14, 3], [14, 13], [20, 15], [22, 20], [7, 20]]); });
+      b.group(ramp(c[1]), 1.4, function (m) { m.R(6, 20, 17, 2.4); });
+      b.group(ramp(c[2]), 1.4, function (m) { m.R(6, 2, 9, 3.4); });
+    }
+  };
+  var itemBuf = null;
+  /* そうびの アイコンを px ピクセルの 正方形で 描く。silhouette が true なら かげだけ（まだ 持っていない） */
+  function item(canvas, shape, colors, px, silhouette) {
+    if (!ITEMS[shape]) return false;
+    if (!itemBuf) itemBuf = new P.Buf(N, N);
+    itemBuf.clear();
+    ITEMS[shape](itemBuf, colors);
+    itemBuf.outline();
+    if (silhouette) for (var i = 0; i < itemBuf.px.length; i++) if (itemBuf.px[i]) itemBuf.px[i] = [42, 42, 74];
+    var dpr = window.devicePixelRatio || 1, F = Math.max(1, Math.ceil(px * dpr / N));
+    canvas.width = canvas.height = N * F;
+    canvas.style.width = canvas.style.height = px + "px";
+    canvas.style.imageRendering = "auto";
+    var cx = canvas.getContext("2d");
+    cx.imageSmoothingEnabled = false;
+    cx.clearRect(0, 0, canvas.width, canvas.height);
+    cx.drawImage(itemBuf.render(), 0, 0, canvas.width, canvas.height);
+    return true;
+  }
 
   /* 文字の 中に まざる 小さな しるし（12×12） */
   function heart(col, shine) {
@@ -244,23 +412,34 @@ var PixelIcon = (function () {
     el.appendChild(cv);
   }
   /* 文字の 中の ♥ ♡ ★ ☆ を、同じ 高さの ドット絵に 置きかえる（ほかの 文字は そのまま） */
-  function inline(el) {
+  function inline(el, set, mul) {
     var nodes = [], i, j;
-    for (i = 0; i < el.childNodes.length; i++) if (el.childNodes[i].nodeType === 3 && SMALL_RE.test(el.childNodes[i].nodeValue)) nodes.push(el.childNodes[i]);
+    for (i = 0; i < el.childNodes.length; i++) if (el.childNodes[i].nodeType === 3 && /[^\x00-\u2000]/.test(el.childNodes[i].nodeValue)) nodes.push(el.childNodes[i]);
     if (!nodes.length) return;
-    var px = Math.round((parseFloat(window.getComputedStyle(el).fontSize) || 16) * 1.1);
+    var px = 0;
     for (i = 0; i < nodes.length; i++) {
-      var text = nodes[i].nodeValue, frag = document.createDocumentFragment(), run = "";
-      for (j = 0; j < text.length; j++) {
-        var ch = text.charAt(j);
-        if (!SMALL[ch]) { run += ch; continue; }
+      var text = nodes[i].nodeValue, frag = document.createDocumentFragment(), run = "", hit = false;
+      for (j = 0; j < text.length;) {
+        var cp = text.codePointAt(j), ch = String.fromCodePoint(cp), len = ch.length;
+        if (!set[ch]) { run += ch; j += len; continue; }
+        /* うしろに つく 見えない 記号（U+FE0F）と、つなぎ文字（U+200D）で つながる 絵文字も いっしょに 置きかえる */
+        j += len;
+        while (j < text.length) {
+          var nx = text.charCodeAt(j);
+          if (nx === 0xFE0F) { j++; continue; }
+          if (nx === 0x200D) { j++; j += String.fromCodePoint(text.codePointAt(j)).length; continue; }
+          break;
+        }
+        hit = true;
         if (run) { frag.appendChild(document.createTextNode(run)); run = ""; }
+        if (!px) px = Math.round((parseFloat(window.getComputedStyle(el).fontSize) || 16) * mul);
         var cv = document.createElement("canvas");
         cv.className = "px-inline";
         cv.setAttribute("role", "img"); cv.setAttribute("aria-label", ch);
         draw(cv, ch, px);
         frag.appendChild(cv);
       }
+      if (!hit) continue;
       if (run) frag.appendChild(document.createTextNode(run));
       el.replaceChild(frag, nodes[i]);
     }
@@ -269,7 +448,9 @@ var PixelIcon = (function () {
     var list = (root || document).querySelectorAll(SELECTOR), i;
     for (i = 0; i < list.length; i++) swap(list[i]);
     list = (root || document).querySelectorAll(INLINE_SELECTOR);
-    for (i = 0; i < list.length; i++) inline(list[i]);
+    for (i = 0; i < list.length; i++) inline(list[i], SMALL, 1.1);
+    list = (root || document).querySelectorAll(LABEL_SELECTOR);
+    for (i = 0; i < list.length; i++) inline(list[i], ICONS, 1.25);
   }
 
   /* あとから 作られる ボタン（科目・へや・対策項目）も 置きかえる */
@@ -285,5 +466,5 @@ var PixelIcon = (function () {
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch); else watch();
 
-  return { ICONS: ICONS, draw: draw, apply: apply };
+  return { ICONS: ICONS, ITEMS: ITEMS, draw: draw, item: item, apply: apply };
 })();
