@@ -3879,7 +3879,7 @@ function openQuestList(subjectKey) {
  * エクセルの とう → エクセルの はじまりの へや、IPA 科目A → IPAの はじまりの へや ＋ マネジメント・ストラテジの へや、
  * 科目B → 科目B の じゅんび（擬似言語）。
  * その へやを ぜんぶ クリアしたら 出さない。はじめての ぼうけんを えらべない せってい（config.js）でも 出さない */
-var LESSON_BRIDGES = { excel: ["xl0"], fe_a: ["fe0", "fem0"], fe_b: ["feb0"] };
+var LESSON_BRIDGES = { excel: ["xl0"], word: ["wd0"], fe_a: ["fe0", "fem0", "fe2"], fe_b: ["feb0"] };
 function lessonBridgeCard(subjectKey, box) {
   (LESSON_BRIDGES[subjectKey] || []).forEach(function (key) { lessonBridgeOne(key, box); });
 }

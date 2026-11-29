@@ -31,12 +31,12 @@ var COURSES = [
      * クイズの まえに「見る → さわる → たしかめる」で おぼえる（js/lessons.js）。もぎけんてい・復習は ない */
     key: "start", label: "はじめての ぼうけん", sub: "ゼロから スタート", icon: "🔰",
     logo: "START", subtitle: "〜 はじめての ぼうけんの書 〜", copy: "BICA はじめての パソコン・Excel",
-    desc: "🖱️ マウス ・ ⌨️ キーボード ・ ▦ エクセル ・ 💡 IT（IPA）の きほん を、見て さわって おぼえる",
+    desc: "🖱️ マウス ・ ⌨️ キーボード ・ ▦ エクセル ・ 📝 ワード ・ 💡 IT（IPA）の きほん を、見て さわって おぼえる",
     beginner: true,
     subjects: [],
-    lessons: [LESSON_DATA_PC, LESSON_DATA_XL0, LESSON_DATA_FE0, LESSON_DATA_FEB0, LESSON_DATA_FEM0],
+    lessons: [LESSON_DATA_PC, LESSON_DATA_XL0, LESSON_DATA_WD0, LESSON_DATA_FE0, LESSON_DATA_FEB0, LESSON_DATA_FEM0, LESSON_DATA_FE2],
     exams: [],
-    menu: ["lesson:pc", "lesson:xl0", "lesson:fe0", "lesson:feb0", "lesson:fem0", "avatar", "ranking", "status"],
+    menu: ["lesson:pc", "lesson:xl0", "lesson:wd0", "lesson:fe0", "lesson:feb0", "lesson:fem0", "lesson:fe2", "avatar", "ranking", "status"],
     finalText: "",
     vocabLink: false,
     countdown: false
