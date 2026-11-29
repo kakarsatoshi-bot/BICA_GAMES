@@ -632,7 +632,7 @@
 .ls-pc-choice.wrong { opacity: .4; border-color: var(--danger); }
 
 /* ---------- なかまの はこ：ことばの カード ---------- */
-.ls-bin-item.is-text { font-size: 3cqw; padding: 1cqw 1.6cqw; white-space: nowrap; background: #fff; color: #111; border-color: #c8c8e8; }
+.ls-bin-item.is-text { font-size: 3cqw; padding: 1cqw 1.6cqw; white-space: normal; text-align: center; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; background: #fff; color: #111; border-color: #c8c8e8; }
 .ls-bin.ls-bin-done { border-style: solid; border-color: var(--ok); background: rgba(110, 240, 140, .08); }
 
 /* ---------- マネジメント：アローダイアグラム ---------- */
@@ -830,6 +830,70 @@
 .ls-ord-pool { display: flex; flex-wrap: wrap; gap: 1.4cqw; justify-content: center; }
 .ls-ord-card { font-family: inherit; font-size: 2.8cqw; padding: 1cqw 1.8cqw; border-radius: 1cqw; cursor: pointer; background: #fff; color: #111; border: .35cqw solid #c8c8e8; }
 .ls-ord-card.used { opacity: .25; cursor: default; }
+
+/* ---------- ワード ---------- */
+.ls-wd { position: absolute; inset: 0; display: flex; flex-direction: column; background: #f3f3f3; color: #111; }
+.ls-wd-title { flex: 0 0 9%; display: flex; align-items: center; gap: 1.2cqw; padding: 0 1.6cqw; background: #2b579a; color: #fff; font-size: 2.4cqw; }
+.ls-wd-logo { background: #fff; color: #2b579a; font-weight: bold; border-radius: .4cqw; padding: 0 .8cqw; font-size: 2.2cqw; }
+.ls-wd-tabs { flex: 0 0 7%; display: flex; gap: 2.4cqw; align-items: flex-end; padding: 0 2cqw; background: #e8e8e8; font-size: 2.2cqw; }
+.ls-wd-tab { padding: .2cqw 1cqw; color: #555; }
+.ls-wd-tab.on { color: #2b579a; border-bottom: .4cqw solid #2b579a; }
+.ls-wd-ribbon { flex: 0 0 12%; display: flex; align-items: center; gap: .8cqw; padding: 0 1.6cqw; background: #f8f8f8; border-bottom: 1px solid #d0d0d0; }
+.ls-wd-btn { font-family: inherit; font-size: 2.6cqw; min-width: 5cqw; padding: .4cqw .8cqw; border-radius: .5cqw; background: #fff; color: #222; border: 1px solid #c8c8c8; cursor: pointer; }
+.ls-wd-btn.b { font-weight: bold; }
+.ls-wd-btn.i { font-style: italic; }
+.ls-wd-btn.u { text-decoration: underline; }
+.ls-wd-btn.on { background: #c5d7f0; border-color: #2b579a; }
+.ls-wd-size { font-size: 2.4cqw; min-width: 6cqw; text-align: center; padding: .4cqw .6cqw; border: 1px solid #c8c8c8; background: #fff; border-radius: .4cqw; }
+.ls-wd-sep { width: 1px; height: 60%; background: #ccc; margin: 0 .6cqw; }
+.ls-wd-page { flex: 1; margin: 1.6cqw 8% 0; padding: 2.4cqw 4cqw; background: #fff; box-shadow: 0 0 1cqw rgba(0, 0, 0, .15); font-size: 3cqw; overflow: hidden; }
+.ls-wd-p { min-height: 4.4cqw; line-height: 1.5; transition: text-align .2s; }
+.ls-wd-p.center { text-align: center; }
+.ls-wd-p.right { text-align: right; }
+.ls-wd-titleline { font-size: 3cqw; transition: font-size .2s; }
+.ls-wd-p.sel-all, .ls-wd-word.sel { background: #b4d2f5; }
+.ls-wd-word.bold { font-weight: bold; }
+.ls-kind-do .ls-wd-word { cursor: pointer; }
+.ls-wd-mark { color: #8aa8d0; margin-left: .3cqw; }
+.ls-yellow-soft { background: #fff3a0; }
+.ls-wd-grid { position: absolute; left: 3%; top: 30%; z-index: 4; display: grid; grid-template-columns: repeat(5, 4cqw); gap: .4cqw; padding: 1cqw; background: #fff; border: 1px solid #aaa; box-shadow: 0 .6cqw 1.4cqw rgba(0, 0, 0, .3); }
+.ls-wd-gc { height: 3.4cqw; border: 1px solid #999; background: #fff; cursor: pointer; }
+.ls-wd-gc.on { background: #f5c26b; border-color: #c27c0e; }
+.ls-wd-glabel { grid-column: 1 / -1; font-size: 2.2cqw; text-align: center; min-height: 3cqw; }
+.ls-wd-table { display: grid; gap: 0; margin-top: 1cqw; border-top: 1px solid #333; border-left: 1px solid #333; }
+.ls-wd-tc { height: 4.4cqw; border-right: 1px solid #333; border-bottom: 1px solid #333; }
+
+/* ---------- 科目B：セキュリティの じれい ---------- */
+.ls-case { position: absolute; inset: 3%; display: flex; flex-direction: column; gap: 1.2cqw; }
+.ls-case-rules { display: flex; flex-direction: column; gap: .5cqw; padding: 1cqw 1.4cqw; border-radius: 1cqw; background: #fbfbf4; color: #1a1a1a; font-size: 2.5cqw; }
+.ls-case-rule { border-radius: .5cqw; padding: .1cqw .6cqw; transition: background .2s; }
+.ls-case-rule.on { background: #fff1a8; }
+.ls-case-table { display: flex; flex-direction: column; border: .3cqw solid #4a4a7a; border-radius: 1cqw; overflow: hidden; }
+.ls-case-tr { display: grid; grid-template-columns: 7cqw 1fr 17cqw; transition: background .2s; }
+.ls-case-tr.th { background: #1f4e79; color: #fff; }
+.ls-case-tr.now { background: #3a2e05; }
+.ls-case-tr.pick { cursor: pointer; }
+.ls-case-tr.picked { background: #12244a; }
+.ls-case-tr.over { background: #3a0e24 !important; }
+.ls-case-tr.under { background: #3a2e05 !important; }
+.ls-case-td { font-size: 2.5cqw; padding: .5cqw 1cqw; border-top: .2cqw solid #2a2a5a; }
+.ls-case-td.no { text-align: center; color: var(--accent); }
+.ls-case-td.mark { text-align: center; }
+.ls-case-td.mark.bad { color: #ff9aa5; }
+.ls-case-td.mark.good { color: var(--ok); }
+.ls-case-go { align-self: center; font-size: 3cqw; padding: .8cqw 4cqw; color: var(--ok); border: .4cqw solid var(--ok); background: #0d3a1e; }
+
+/* ---------- 2分探索木 ---------- */
+.ls-bst { position: absolute; inset: 0; }
+.ls-bst-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ls-bst-svg line { stroke: #8a8ab0; stroke-width: 3; }
+.ls-bst-node { position: absolute; transform: translate(-50%, -50%); width: 8cqw; height: 8cqw; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 3.4cqw; background: #fff; color: #111; border: .5cqw solid #8a8ab0; }
+.ls-bst-node.now { border-color: var(--key); box-shadow: 0 0 0 .6cqw rgba(255, 210, 59, .4); }
+.ls-bst-new { position: absolute; transform: translate(-50%, -50%); font-size: 3.4cqw; padding: .3cqw 1.2cqw; border-radius: 1cqw; background: var(--key); color: #111; transition: left .35s, top .35s; z-index: 3; }
+.ls-bst-hint { position: absolute; transform: translate(-50%, -50%); font-size: 3cqw; padding: .3cqw 1.2cqw; border-radius: 1cqw; background: #fff; color: #111; white-space: nowrap; }
+.ls-bst-hint:empty { display: none; }
+.ls-bst-pad { position: absolute; right: 3%; bottom: 6%; display: flex; flex-direction: column; gap: 1cqw; }
+.ls-bst-btn { font-size: 3cqw; padding: .8cqw 2cqw; background: #23235a; color: #fff; border: .35cqw solid #8a8ab0; }
 
 /* ---------- できた・クリア ---------- */
 .ls-ok {
