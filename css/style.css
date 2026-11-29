@@ -1471,3 +1471,34 @@ tr.vx-jump td, tr.vx-jump th { border-top: 3px double #888 !important; }
 .vp-land[class*="vp-size-"] { aspect-ratio: 1.414 / 1; width: 100%; }
 .vx-gridbox { overflow: visible; }
 .vx-note-pop { left: auto; right: 0; top: 100%; margin: 2px 0 0; }
+/* 画面の図（kind: "ui"）：リボンの一部・メニュー */
+.vu { background: #f3f3f3; color: #222; border: 2px solid #8c92a4; box-shadow: 3px 3px 0 rgba(0,0,0,.35); font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif; font-size: 13px; }
+.vu-title { display: flex; gap: 6px; align-items: center; padding: 2px 6px; color: #fff; font-size: 11px; }
+.vu-word .vu-title { background: #2b579a; } .vu-excel .vu-title { background: #217346; }
+.vu-app { font-weight: bold; background: rgba(255,255,255,.25); padding: 0 4px; }
+.vu-ribbon { display: flex; flex-wrap: wrap; background: #fff; border-bottom: 1px solid #d0d0d0; }
+.vu-group { display: flex; flex-direction: column; justify-content: space-between; padding: 4px 6px 2px; border-right: 1px solid #e0e0e0; min-width: 4em; }
+.vu-items { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-start; }
+.vu-item { display: flex; align-items: center; gap: 3px; padding: 2px 4px; border: 1px solid transparent; border-radius: 2px; }
+.vu-big { flex-direction: column; text-align: center; min-width: 3.4em; }
+.vu-big .vu-icon { font-size: 22px; line-height: 1.1; }
+.vu-icon { font-size: 14px; }
+.vu-label { font-size: 11px; line-height: 1.25; }
+.vu-hl { background: #fff2b3; border-color: #e0a000; box-shadow: 0 0 0 2px rgba(224,160,0,.35); }
+.vu-gname { text-align: center; font-size: 10px; color: #666; margin-top: 3px; }
+.vu-menu { background: #fff; border: 1px solid #aaa; margin: 6px; display: inline-block; min-width: 10em; box-shadow: 2px 2px 4px rgba(0,0,0,.25); }
+.vu-menu-title { font-size: 10px; color: #666; padding: 2px 8px; border-bottom: 1px solid #eee; }
+.vu-menu-item { padding: 2px 10px; font-size: 12px; }
+.vu-menu-sep { border-top: 1px solid #ddd; margin: 2px 0; }
+.vu-dim { color: #aaa; }
+@media (max-width: 600px) { .vu { font-size: 11px; } .vu-label { font-size: 10px; } .vu-big .vu-icon { font-size: 18px; } }
+.vu .vis-note, .vx-outer > .vis-note { color: #333; padding: 2px 6px; }
+.vis-panel > .vx-outer > .vis-note { color: #cfd6e4; }
+.vd-li { white-space: pre-wrap; }
+/* 図のある問題（PC）：左に図・右に選択肢（選択肢は1列にして読みやすく） */
+@media (min-width: 900px) {
+  #screen-battle .battle-body.vis-side { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  #screen-battle .battle-body.vis-side .battle-vis { margin: 0; }
+  #screen-battle .battle-body.vis-side .vis { justify-content: flex-start; }
+  #screen-battle .battle-body.vis-side .choices { grid-template-columns: 1fr !important; }
+}

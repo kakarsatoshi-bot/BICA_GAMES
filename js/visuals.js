@@ -44,6 +44,13 @@
  *    panel: { title, items: ["東京", "大阪"], on: ["東京"] }（スライサー・作業ウィンドウ など、表の右に出す）,
  *    arrows: [{ from: "B2:B4", to: "B5" }]（青い点から矢印：参照元のトレース など）, ranges: [{ ref: "B2:B4", color: "blue" }]（範囲の わく）,
  *    note: "図の下の説明" }
+ *
+ * ── 画面の図（kind: "ui"）：「このボタンは どこ？」の問題で使う ───────────
+ *  { app: "word"|"excel", title: "タイトルバーの文字（省略で アプリ名）",
+ *    groups: [{ name: "グループ名", launcher: true（右下の ⇲）, items: [{ icon: "記号", label: "ボタン名", big: true, drop: true（▾）, hl: true（目立たせる） }] }],
+ *    menu: { title, items: ["項目", "-"（区切り）, "~灰色の項目"], hl: [番号] }（右クリックメニュー など）,
+ *    dialog: {...}, cells: [[...]]（下に小さな表）, note }
+ *  ※ タブの名前は答えになるので、ふつうは描かない。
  * ========================================================= */
 var Vis = (function () {
   function el(tag, cls, text, parent) {
@@ -454,10 +461,42 @@ var Vis = (function () {
       box.insertAdjacentHTML("beforeend", svg.join(""));
     });
   }
+  /* ---------- 画面（リボンの一部・メニュー・ダイアログ） ---------- */
+  function uiScreen(d) {
+    var wrap = el("div", "vu vu-" + (d.app || "word"));
+    var bar = el("div", "vu-title", null, wrap);
+    el("span", "vu-app", d.app === "excel" ? "X" : "W", bar);
+    el("span", null, d.title || (d.app === "excel" ? "Excel" : "Word"), bar);
+    if (d.groups) {
+      var rib = el("div", "vu-ribbon", null, wrap);
+      d.groups.forEach(function (g) {
+        var gr = el("div", "vu-group", null, rib);
+        var row = el("div", "vu-items", null, gr);
+        (g.items || []).forEach(function (it) {
+          var b = el("div", "vu-item" + (it.big ? " vu-big" : "") + (it.hl ? " vu-hl" : ""), null, row);
+          el("span", "vu-icon", it.icon || "□", b);
+          if (it.label) el("span", "vu-label", it.label + (it.drop ? " ▾" : ""), b);
+        });
+        el("div", "vu-gname", (g.name || "") + (g.launcher ? " ⇲" : ""), gr);
+      });
+    }
+    if (d.menu) {
+      var mn = el("div", "vu-menu", null, wrap);
+      if (d.menu.title) el("div", "vu-menu-title", d.menu.title, mn);
+      d.menu.items.forEach(function (it, i) {
+        if (it === "-") { el("div", "vu-menu-sep", null, mn); return; }
+        el("div", "vu-menu-item" + ((d.menu.hl || []).indexOf(i) >= 0 ? " vu-hl" : "") + (it.charAt(0) === "~" ? " vu-dim" : ""), it.replace(/^~/, ""), mn);
+      });
+    }
+    if (d.dialog) dialog(d.dialog, wrap);
+    if (d.cells) wrap.appendChild(excelSheet({ cells: d.cells, fmt: d.fmt, sel: d.sel, active: d.active, fx: d.fx, tabs: d.tabs, tab: d.tab }));
+    if (d.note) el("div", "vis-note", d.note, wrap);
+    return wrap;
+  }
   function panel(kind, data, label, page) {
     var p = el("div", "vis-panel");
     if (label) el("div", "vis-label", label, p);
-    p.appendChild(kind === "excel" ? excelSheet(data) : wordPages(data, page));
+    p.appendChild(kind === "excel" ? excelSheet(data) : kind === "ui" ? uiScreen(data) : wordPages(data, page));
     return p;
   }
   function render(box, vis) {
