@@ -1326,26 +1326,43 @@ var Lesson = (function () {
     var bar = document.getElementById("lesson-mode");
     var step = cur ? cur.chap.steps[cur.idx] : null;
     var kind = phase === "gate" || phase === "run" ? step.kind : phase;
-    bar.className = "lesson-mode ls-mode-" + kind + (phase === "gate" ? " is-gate" : "");
+    bar.className = "lesson-mode ls-mode-" + kind;
+    document.getElementById("lesson-info").className = "lesson-info ls-info-" + kind;
     bar.innerHTML = "";
-    var chap = cur ? cur.chap : null;
     var m = phase === "gate" ? [GATE_ICON[kind], stepIntro(step), ""] : BAND_RUN[kind];
     el("span", "ls-mode-icon", m[0], bar);
-    var txt = el("span", "ls-mode-lines", null, bar);
-    if (chap && chap.goal) el("span", "ls-mode-goal", chap.goal, txt);
-    var line = el("span", "ls-mode-line", null, txt);
-    el("span", "ls-mode-main", m[1], line);
-    if (m[2]) el("span", "ls-mode-sub", m[2], line);
+    el("span", "ls-mode-main", m[1], bar);
+    if (m[2]) el("span", "ls-mode-sub", m[2], bar);
+  }
+  /* あんないの カード（画面ぜんたいを くらく して、まんなかに出す）：
+   *   めあて（この しょうで できるように なること）→ いま する こと（まずは おてほんです。など）
+   *   → この ステップで おぼえること → 「はじめる」ボタン。カードの外を おしても はじまる */
+  var GATE_BTN = { see: "▶ はじめる", "do": "✋ やってみる", quiz: "❓ こたえる" };
+  function showGate(step) {
+    var g = document.getElementById("lesson-gate");
+    g.className = "lesson-gate ls-gate-" + step.kind;
+    g.innerHTML = "";
+    var card = el("div", "ls-gate-card", null, g);
+    card.setAttribute("role", "dialog");
+    el("div", "ls-gate-icon", GATE_ICON[step.kind], card);
+    if (cur.chap.goal) el("div", "ls-gate-goal", cur.chap.goal, card);
+    el("div", "ls-gate-intro", stepIntro(step), card);
+    el("div", "ls-gate-topic", String(step.cap).replace(new RegExp("^" + KIND_ICON[step.kind] + "\\s*"), ""), card);
+    var btn = el("button", "btn ls-gate-btn", GATE_BTN[step.kind], card);
+    btn.type = "button";
+    g.onclick = function () { openGate(); };
+    try { btn.focus({ preventScroll: true }); } catch (e) {}
+  }
+  function hideGate() {
+    var g = document.getElementById("lesson-gate");
+    if (g) { g.classList.add("hidden"); g.innerHTML = ""; }
   }
   /* 「はじめる」：くらく していた ぶたいを もどし、まっていた うごきを はじめる */
   function openGate() {
     if (!cur || !cur.gated) return;
     var step = cur.chap.steps[cur.idx];
     cur.gated = false;
-    var stage = document.getElementById("lesson-stage");
-    stage.classList.remove("ls-gated");
-    var g = stage.querySelector(".ls-gate");
-    if (g) g.remove();
+    hideGate();
     document.getElementById("lesson-choices").classList.remove("is-gated");
     renderBand("run");
     if (step.kind === "do") Sound.heal(); else Sound.select();
@@ -1361,7 +1378,7 @@ var Lesson = (function () {
     cur.ok = step.kind === "see";
     var stage = document.getElementById("lesson-stage");
     stage.innerHTML = "";
-    stage.className = "lesson-stage ls-kind-" + step.kind + " ls-gated";
+    stage.className = "lesson-stage ls-kind-" + step.kind;
     cur.gated = true;
     cur.pending = [];
     renderDots();
@@ -1369,7 +1386,6 @@ var Lesson = (function () {
     var cap = document.getElementById("lesson-cap");
     cap.className = "lesson-cap ls-cap-" + step.kind;
     cap.innerHTML = "";
-    el("span", "ls-kind ls-kind-" + step.kind, KIND_ICON[step.kind], cap);
     /* ひとことの 先頭に しるし（👀✋❓）と 同じ 絵文字が あれば 1つに する */
     el("span", "ls-cap-text", String(step.cap).replace(new RegExp("^" + KIND_ICON[step.kind] + "\\s*"), ""), cap);
     var choices = document.getElementById("lesson-choices");
@@ -1389,13 +1405,7 @@ var Lesson = (function () {
     var scene = SCENES[step.scene] || SCENES.pic;
     scene(c, step);
     if (step.kind === "quiz") { renderChoices(c, step, choices); choices.classList.add("is-gated"); }
-    /* あんない：ぶたいを くらく ぼかして、まんなかに「はじめる」ボタン（ぶたいの どこを おしても はじまる） */
-    var gate = el("button", "ls-gate", null, stage);
-    gate.type = "button";
-    el("span", "ls-gate-icon", GATE_ICON[step.kind], gate);
-    el("span", "ls-gate-label", step.kind === "do" ? "やってみる" : step.kind === "quiz" ? "こたえる" : "はじめる", gate);
-    gate.onclick = function (e) { e.stopPropagation(); openGate(); };
-    try { gate.focus({ preventScroll: true }); } catch (e) {}
+    showGate(step);
     if (step.kind === "do") {
       /* しばらく できなかったら、👆 が おてほんを 見せる（くりかえし） */
       var idle = function () { if (!cur.ok) { c.hint(); c.after(7000, idle); } };
@@ -1446,6 +1456,7 @@ var Lesson = (function () {
   /* ---------- クリア ---------- */
   function finish() {
     clearStep();
+    hideGate();
     var chap = cur.chap, sub = cur.sub;
     save.lessons = save.lessons || {};
     var rec = save.lessons[chap.id];
@@ -1532,6 +1543,7 @@ var Lesson = (function () {
   }
   function quit() {
     var key = cur ? cur.sub.key : lastSub;
+    hideGate();
     clearStep();
     stopSpeak();
     cur = null;
