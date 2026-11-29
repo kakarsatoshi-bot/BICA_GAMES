@@ -1716,7 +1716,7 @@ var Lesson = (function () {
     },
 
     /* ---------- ワード：もじ・かざり・そろえ・ひょう ----------
-     * mode "type"（うつ と ¶）／"select"（ダブルクリックで えらぶ）／"bold"（B で 太字）／"size"（A▲ で 大きく）／
+     * mode "type"（うつ と 段落の しるし ↵。日本語版 Word の 画面と 同じ 形）／"select"（ダブルクリックで えらぶ）／"bold"（B で 太字）／"size"（A▲ で 大きく）／
      * "align"（中央揃え）／"alignQuiz"（右揃えの 日づけを 見せるだけ）／"table"（挿入 ➡ 表 ➡ ますを えらぶ） */
     word: function (c, p) {
       var scr = c.monitor({ taskbar: false, wide: true });
@@ -1750,7 +1750,7 @@ var Lesson = (function () {
       if (p.mode === "type") {
         var p1 = para(""), p2 = para("");
         var full1 = "きょうは はれ。", full2 = "あしたも はれ。";
-        function show(d, t, mark, caret) { d.innerHTML = ""; el("span", null, t, d); if (mark) el("span", "ls-wd-mark", "¶", d); if (caret) el("span", "ls-caret", "", d); }
+        function show(d, t, mark, caret) { d.innerHTML = ""; el("span", null, t, d); if (mark) el("span", "ls-wd-mark", "↵", d); if (caret) el("span", "ls-caret", "", d); }
         var list = [];
         full1.split("").forEach(function (_, i) { list.push([i ? 160 : 500, function () { show(p1, full1.slice(0, i + 1), false, true); }]); });
         list.push([600, function () { show(p1, full1, true, false); show(p2, "", false, true); c.pop("↵ Enter", p1); Sound.select(); }]);
@@ -1763,7 +1763,7 @@ var Lesson = (function () {
         var d = para(null);
         var w = el("span", "ls-wd-word", "ねこ", d);
         el("span", null, "が すき。", d);
-        el("span", "ls-wd-mark", "¶", d);
+        el("span", "ls-wd-mark", "↵", d);
         if (p.mode === "select") {
           if (!c.isDo) {
             var cu = c.cursor(80, 80);
@@ -3386,6 +3386,7 @@ var Lesson = (function () {
     var stage = document.getElementById("lesson-stage");
     stage.innerHTML = "";
     stage.className = "lesson-stage ls-kind-clear";
+    cur.cleared = true;      // クリアの 画面（✕・Esc は 確認なしで やめられる）
     renderBand("clear");
     document.getElementById("lesson-dots").querySelectorAll(".ls-dot").forEach(function (d) { d.classList.add("past"); d.classList.remove("now"); });
     var box = el("div", "ls-clear", null, stage);
@@ -3452,6 +3453,15 @@ var Lesson = (function () {
     renderVoiceBtn();
     show("screen-lesson");
     renderStep();
+  }
+  /* ✕・Esc：しょうの とちゅう（2つめの ステップ以降で、まだ クリアして いない）なら、やめる 前に たしかめる。
+   * さいしょの ステップと クリアの 画面は、そのまま やめる */
+  function askQuit() {
+    if (cur && cur.idx > 0 && !cur.cleared && typeof askConfirm === "function") {
+      askConfirm("この しょうを とちゅうで やめますか？（つぎは さいしょから に なります）", "やめる", "つづける", quit);
+      return;
+    }
+    quit();
   }
   function quit() {
     var key = cur ? cur.sub.key : lastSub;
@@ -3522,7 +3532,7 @@ var Lesson = (function () {
   function init() {
     document.getElementById("lesson-prev").onclick = function () { Sound.select(); go(-1); };
     document.getElementById("lesson-next").onclick = function () { Sound.select(); go(1); };
-    document.getElementById("lesson-quit").onclick = function () { Sound.select(); quit(); };
+    document.getElementById("lesson-quit").onclick = function () { Sound.select(); askQuit(); };
     document.getElementById("lesson-voice").onclick = function () {
       save.lessonVoice = !save.lessonVoice;
       persist();
@@ -3537,9 +3547,12 @@ var Lesson = (function () {
       if (!cur || !$("#screen-lesson").classList.contains("active")) return;
       var tag = (e.target && e.target.tagName) || "";
       if (tag === "INPUT") return;
+      /* たしかめる 画面（やめますか？）が 出て いる 間と、それを いま Esc で とじた ときは、なにも しない */
+      var cm = document.getElementById("confirm-modal");
+      if ((cm && !cm.classList.contains("hidden")) || e.defaultPrevented) return;
       if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
-      else if (e.key === "Escape") { e.preventDefault(); quit(); }
+      else if (e.key === "Escape") { e.preventDefault(); askQuit(); }
     });
     renderVoiceBtn();
   }
