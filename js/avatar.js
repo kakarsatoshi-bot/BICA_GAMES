@@ -385,12 +385,13 @@ function avatarAltColor(hex) {
  *   coder   … パーカー・首の ヘッドホン・ノートPC      （しょくぎょうの 服が hoodie）
  *   creator … 色を 切りかえた 上着・帽子・タブレット    （jacket / vest / stripe）
  *   hacker  … フードつきの ロングコート・ゴーグル・スマホ（coat / suit / cape）
+ * 絵を 1ドットずつ 直す ときは 管理用の 編集ページ tools/avatar/editor.html を 使う。
  * 絵の 中の「髪・はだ・上着・アクセント」の 部分は 明るさの 段階で おぼえて あり、ここで えらんだ 色に ぬり直す：
  *   髪 = かみの いろ、はだ = はだの いろ、上着 = しょくぎょうの 色（colors[0]。いろちがいは 色相を まわす）、アクセント = colors[2]。
  *   もとの 絵の しょくぎょう（プログラマー・Webデザイナー・ホワイトハッカー）と、ちゃいろの 髪・ふつうの はだ は、もとの 色の まま 出す。
- * ぶきを そうび して いる ときは、せなかに せおう（体の うしろに 大きく 描く）。
+ * ぶきを そうび して いる ときは、機器の 画面から のびた デジタルの 手が ぶきを にぎる（下の AVATAR_GRIP）。
  * かみがた・め は 絵に 描きこまれて いるので えらべない（データは セーブの ために 残して ある）。 */
-var AVATAR_W = 88, AVATAR_H = 106;   // 1体を 置く わく（左は せおった ぶきの ために あけて ある）
+var AVATAR_W = 106, AVATAR_H = 128;   // 1体を 置く わく（右と 上は、機器から のびた 手と ぶきの ために あけて ある）
 var AVATAR_STYLE = { hoodie: "coder", jacket: "creator", vest: "creator", stripe: "creator", coat: "hacker", suit: "hacker", cape: "hacker" };
 var AVATAR_NATIVE_JOB = { coder: "programmer", creator: "web", hacker: "whitehacker" };
 
@@ -458,9 +459,79 @@ function avatarColors(avatar, job, alt, style) {
 }
 
 var avatarWeaponBuf = null;
+/* ---------- 機器から のびる デジタルの 手 ----------
+ * AVATAR_GRIP：ぶきの 形ごとの「にぎる ところ」。そうびアイコン（24×24）の 中の 位置 [x, y]。
+ *   hand … "fist"（にぎる）／"pinch"（つまむ）。 second … 2本目の 手が にぎる 位置（弓の 弦）。 shift … 手の 位置を ずらす [x, y]。 */
+var AVATAR_GRIP = {
+  knife: { at: [6, 18] }, sword: { at: [4, 19] }, spear: { at: [6, 17] }, whip: { at: [5, 18] }, staff: { at: [6, 17] }, axe: { at: [6, 17] },
+  boomerang: { at: [13, 18], hand: "pinch", shift: [6, 4] },
+  bow: { at: [18, 12], second: [3, 12], shift: [31, -3] }
+};
+var AVATAR_HAND = {
+  fist: { cx: 5, cy: 5, rows: [
+    "...ddddd...",
+    "..dllllmd..",
+    ".dlmmmmmmd.",
+    "ddddddddlmd",
+    "dlmmmmmdmmd",
+    "ddddddddmmd",
+    "dlmmmmmdmmd",
+    "ddddddddmd.",
+    ".dmmmmmmd..",
+    "..dddddd..." ] },
+  pinch: { cx: 4, cy: 1, rows: [
+    ".dd...dd.",
+    "dlmd.dlmd",
+    "dlmd.dlmd",
+    "dlmdddmmd",
+    "dlmmmmmmd",
+    "dmmmmmmmd",
+    ".dmmmmmd.",
+    "..ddddd.." ] }
+};
+function avatarHands(ctx, F, sp, ox, oy, weapon, t) {
+  var grip = AVATAR_GRIP[weapon.shape] || { at: [5, 18] }, hand = AVATAR_HAND[grip.hand || "fist"], sh = grip.shift || [0, 0];
+  var gc = sp.glow ? sp.glow[3] : "#8fe9ff";
+  var dk = PixelArt.css(PixelArt.mix(gc, "#0b2a3a", 0.6)), md = PixelArt.css(PixelArt.mix(gc, "#0b2a3a", 0.22)), lt = PixelArt.css(PixelArt.mix(gc, "#ffffff", 0.6));
+  var fl = t !== undefined ? Math.round(Math.sin(t * 1.6) * 1.2) : 0;
+  var dx0 = ox + sp.dev[0], dy0 = oy + sp.dev[1], hx = dx0 + 10 + sh[0], hy = dy0 - 22 + sh[1] + fl;      // hx, hy：ぶきを にぎる 点
+  var wx = hx - grip.at[0] * 2, wy = hy - grip.at[1] * 2;                                                  // ぶき（2倍）の 左上
+  var hands = [[hx, hy]];
+  if (grip.second) hands.push([wx + grip.second[0] * 2, wy + grip.second[1] * 2]);
+  if (!avatarWeaponBuf) avatarWeaponBuf = new PixelArt.Buf(24, 24);
+  avatarWeaponBuf.clear(); PixelIcon.ITEMS[weapon.shape](avatarWeaponBuf, weapon.colors); avatarWeaponBuf.outline();
+  ctx.save(); ctx.scale(F, F);
+  hands.forEach(function (h) {
+    PixelArt.glow(ctx, h[0], h[1], 12, gc, 0.18);
+    /* うで：画面から のびる 光の 帯（根もとは 細かい つぶ、手に 近いほど 太く はっきり）。走査線の しま */
+    var ex = h[0], ey = h[1] + hand.rows.length - hand.cy - 1, n = Math.max(8, Math.round(Math.abs(ey - dy0) + Math.abs(ex - dx0) * 0.6));
+    for (var q = 0; q <= n; q++) {
+      var u = q / n, ax = Math.round(dx0 + (ex - dx0) * (u * u * 0.5 + u * 0.5) + Math.sin(u * 3.14) * 1.5), ay = Math.round(dy0 + (ey - dy0) * u), wd = u < 0.2 ? 2 : u < 0.55 ? 3 : 4;
+      for (var e = -wd + 1; e < wd; e++) {
+        if (u < 0.4 && PixelArt.bay(ax + e, ay) > 0.4 + u) continue;
+        ctx.globalAlpha = (ay & 1) ? 0.92 : 0.62;
+        ctx.fillStyle = Math.abs(e) === wd - 1 ? dk : e < 0 ? lt : md;
+        ctx.fillRect(ax + e, ay, 1, 1);
+      }
+    }
+  });
+  ctx.globalAlpha = 1; ctx.restore();
+  ctx.drawImage(avatarWeaponBuf.render(), 0, 0, 24, 24, wx * F, wy * F, 48 * F, 48 * F);
+  ctx.save(); ctx.scale(F, F);
+  hands.forEach(function (h) {
+    for (var fy = 0; fy < hand.rows.length; fy++) for (var fx = 0; fx < hand.rows[fy].length; fx++) {
+      var ch = hand.rows[fy].charAt(fx);
+      if (ch === ".") continue;
+      ctx.globalAlpha = ch === "d" ? 0.96 : ((h[1] + fy) & 1 ? 0.94 : 0.74);
+      ctx.fillStyle = ch === "d" ? dk : ch === "l" ? lt : md;
+      ctx.fillRect(h[0] - hand.cx + fx, h[1] - hand.cy + fy, 1, 1);
+    }
+  });
+  ctx.globalAlpha = 1; ctx.restore();
+}
 /* アバターを canvas に 描く（avatar: {gender, hairColor, skin, …}、jobKey: しょくぎょう、alt: いろちがいの服、
  * weapon: そうびの ぶき、t: 秒（呼吸で 上半身が 1ドット 上下する。省くと 止まった 絵））。
- * 表示の 高さは scale で 決まる（2以下：53、3：79.5、5以下：106、それより 大きい：212 ピクセル）。戦闘画面だけは CSS が 決める。 */
+ * 表示の 高さは scale で 決まる（2以下：64、3：96、5以下：128、それより 大きい：256 ピクセル。人の 背たけは その 約8割）。戦闘画面だけは CSS が 決める。 */
 function drawAvatar(canvas, avatar, jobKey, scale, alt, weapon, t) {
   avatar = avatar || {};
   var job = jobDef(jobKey), style = AVATAR_STYLE[job.outfit] || "coder";
@@ -474,15 +545,7 @@ function drawAvatar(canvas, avatar, jobKey, scale, alt, weapon, t) {
   var ctx = canvas.getContext("2d");
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  var ox = AVATAR_W - sp.w - 2, oy = AVATAR_H - sp.h - 1;
-  /* せなかの ぶき（そうびアイコンを 2倍に。柄が 肩の 上、先が せなかの ななめ下へ 出る） */
-  if (weapon && typeof PixelIcon !== "undefined" && PixelIcon.ITEMS[weapon.shape]) {
-    if (!avatarWeaponBuf) avatarWeaponBuf = new PixelArt.Buf(24, 24);
-    avatarWeaponBuf.clear(); PixelIcon.ITEMS[weapon.shape](avatarWeaponBuf, weapon.colors); avatarWeaponBuf.outline();
-    ctx.save(); ctx.translate((ox + 20) * F, (oy + 66) * F); ctx.scale(-1, -1);        // 上下左右を 返す：柄を 上、先を 左下へ
-    ctx.drawImage(avatarWeaponBuf.render(), 0, 0, 24, 24, 0, 0, 48 * F, 48 * F);
-    ctx.restore();
-  }
+  var ox = weapon ? 3 : Math.round((AVATAR_W - sp.w) / 2), oy = AVATAR_H - sp.h - 1;
   var bob = t !== undefined && Math.sin(t * 2.2) > 0.2 ? 1 : 0, waist = Math.round(sp.h * 0.58);
   ctx.drawImage(spr, 0, 0, sp.w, waist, ox * F, (oy + bob) * F, sp.w * F, waist * F);
   ctx.drawImage(spr, 0, waist, sp.w, sp.h - waist, ox * F, (oy + waist) * F, sp.w * F, (sp.h - waist) * F);
@@ -492,6 +555,7 @@ function drawAvatar(canvas, avatar, jobKey, scale, alt, weapon, t) {
     PixelArt.glow(ctx, ox + sp.glow[0], oy + bob + sp.glow[1], sp.glow[2], sp.glow[3], 0.2 + (t !== undefined ? 0.05 * Math.sin(t * 1.3) : 0));
     ctx.restore();
   }
+  if (weapon && typeof PixelIcon !== "undefined" && PixelIcon.ITEMS[weapon.shape]) avatarHands(ctx, F, sp, ox, oy + bob, weapon, t);
   /* 動かす キャンバス（戦闘・アバターの 画面・メニュー）は、描いた 内容を おぼえて おいて 下の ループが 描きなおす */
   if (AVATAR_LIVE[canvas.id]) { canvas._avatar = [avatar, jobKey, scale, alt, weapon]; avatarLoop(); }
 }

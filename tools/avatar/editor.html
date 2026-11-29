@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>アバターの 絵を 直す（管理用）</title>
+<style>
+  body { margin: 0; background: #1b2238; color: #e6e9f6; font: 14px/1.6 system-ui, sans-serif; }
+  header { padding: 10px 16px; background: #11162a; border-bottom: 2px solid #3a4470; }
+  header h1 { margin: 0; font-size: 17px; }
+  header p { margin: 2px 0 0; font-size: 12px; color: #a9b2d6; }
+  .wrap { display: flex; flex-wrap: wrap; gap: 16px; padding: 12px 16px; align-items: flex-start; }
+  .col { background: #232c4a; border: 2px solid #3a4470; border-radius: 6px; padding: 10px; }
+  h2 { margin: 0 0 6px; font-size: 13px; color: #ffd866; }
+  button, select { font: inherit; color: #e6e9f6; background: #2f3a63; border: 2px solid #55629a; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+  button:hover { background: #3b4878; }
+  button.on { background: #ffd866; color: #1b2238; border-color: #ffd866; }
+  button.main { background: #3f8f5a; border-color: #6fd08e; }
+  #tabs button { margin: 0 4px 6px 0; }
+  #stage { background: #2a3550; image-rendering: pixelated; cursor: crosshair; display: block; touch-action: none; }
+  .sw { display: inline-block; width: 22px; height: 22px; margin: 2px; border: 2px solid #11162a; border-radius: 3px; cursor: pointer; vertical-align: middle; box-sizing: border-box; }
+  .sw.sel { border-color: #fff; outline: 2px solid #ffd866; }
+  .sw.erase { background: repeating-conic-gradient(#888 0 25%, #ccc 0 50%) 0 0 / 10px 10px; }
+  .row { margin: 4px 0; }
+  .lab { display: inline-block; width: 84px; font-size: 12px; color: #a9b2d6; }
+  #prev > div { display: inline-block; text-align: center; font-size: 11px; color: #a9b2d6; margin: 2px 4px; }
+  #prev { background: #2a3550; border-radius: 4px; padding: 6px; max-width: 560px; }
+  #msg { color: #8fe9a8; font-size: 12px; min-height: 1.6em; }
+  ol { margin: 4px 0 0; padding-left: 20px; font-size: 12px; color: #c9d0ec; }
+  code { background: #11162a; padding: 0 4px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>アバターの 絵を 直す（管理用）</h1>
+  <p>ドットを 1つずつ ぬり直せます。直した 結果は「書き出す」で ファイルに して、<code>js/avatar_sprites.js</code> と 入れかえると ゲームに 反映 されます。</p>
+</header>
+<div class="wrap">
+  <div class="col">
+    <div id="tabs"></div>
+    <div class="row">
+      <button id="t-pen" class="on">ペン</button>
+      <button id="t-pick">スポイト</button>
+      <button id="t-fill">ぬりつぶし</button>
+      <button id="undo">1つ もどす</button>
+      <button id="view">ぬり分けを 見る</button>
+      <button id="grid" class="on">方眼</button>
+    </div>
+    <canvas id="stage"></canvas>
+    <div id="msg"></div>
+  </div>
+  <div class="col" style="max-width: 300px">
+    <h2>ぬる 色</h2>
+    <div class="row"><span class="lab">けす（透明）</span><span class="sw erase" id="sw-erase"></span></div>
+    <div class="row"><span class="lab">そのままの 色</span><br><span id="pal-f"></span></div>
+    <div class="row"><input type="color" id="newcol" value="#ffffff"> <button id="addcol">この 色を 足す</button></div>
+    <h2 style="margin-top: 10px">ぬり直される 部分（左が かげ、右が 明るい）</h2>
+    <div id="pal-r"></div>
+    <p style="font-size: 12px; color: #a9b2d6; margin: 6px 0 0">「ぬり直される 部分」で ぬった ドットは、ゲームで しょくぎょうの 色・かみの いろ・はだの いろ に 変わります。色が 乱れて 見える ときは、その 点を ここの 色で ぬり直します。</p>
+  </div>
+  <div class="col">
+    <h2>ゲームでの 見え方（しょくぎょう・色を 変えた 例）</h2>
+    <div id="prev"></div>
+    <h2 style="margin-top: 10px">書き出す</h2>
+    <div class="row">
+      <button id="export" class="main">書き出す（avatar_sprites.js）</button>
+      <button id="copy">文字で コピー</button>
+      <button id="reset">この 1体を 読みこみ時に もどす</button>
+    </div>
+    <ol>
+      <li>直す → 右の 見え方で たしかめる（作業は この ブラウザに 自動で 残ります）</li>
+      <li>「書き出す」で <code>avatar_sprites.js</code> を 保存</li>
+      <li>リポジトリの <code>js/avatar_sprites.js</code> と 入れかえて、<code>index.html</code> の <code>?v=</code> を 上げる</li>
+    </ol>
+  </div>
+</div>
+
+<script src="../../js/sprites.js"></script>
+<script src="../../js/pixelart.js"></script>
+<script src="../../js/pixelicons.js"></script>
+<script src="../../js/avatar_sprites.js"></script>
+<script src="../../js/avatar.js"></script>
+<script src="../../js/items.js"></script>
+<script>
+/* アバターの 絵（js/avatar_sprites.js）を ブラウザで 直す 管理用の ページ。ゲーム本体からは 読まれない。
+ * 中では 1ドットを [種類, 番号] で 持つ（種類：f=そのままの 色、h=髪、s=はだ、o=上着、a=アクセント。null=透明）。 */
+(function () {
+  var NAMES = { coder_boy: "パーカー・男", coder_girl: "パーカー・女", creator_boy: "上着と 帽子・男", creator_girl: "上着と 帽子・女", hacker_boy: "ロングコート・男", hacker_girl: "ロングコート・女" };
+  var ROLE_LABEL = { h: "髪", s: "はだ", o: "上着", a: "アクセント" };
+  var ROLE_TINT = { h: [255, 80, 80], s: [255, 220, 80], o: [80, 160, 255], a: [200, 80, 255] };
+  var CH = AVATAR_SPRITE_CHARS, Z = 7, KEY = "sq-avatar-editor-v1";
+  var original = JSON.stringify(AVATAR_SPRITES);
+  var grids = {}, cur = "coder_boy", tool = "pen", brush = ["f", 0], undo = [], showRoles = false, showGrid = true, down = false;
+  var stage = document.getElementById("stage"), sx = stage.getContext("2d"), msg = document.getElementById("msg");
+
+  function say(t) { msg.textContent = t; }
+  function roleList(sp) { return "hsoa".split("").filter(function (r) { return sp.roles[r]; }); }
+
+  /* 文字の 並び → [種類, 番号] の 表 */
+  function decode(sp) {
+    var base = {}, n = sp.fixed.length, g = [];
+    roleList(sp).forEach(function (r) { base[r] = n; n += sp.roles[r].length; });
+    for (var y = 0; y < sp.h; y++) {
+      var row = [], s = sp.rows[y] || "";
+      for (var x = 0; x < sp.w; x++) {
+        var c = s.charAt(x);
+        if (!c || c === " ") { row.push(null); continue; }
+        var i = CH.indexOf(c), cell = ["f", i];
+        roleList(sp).forEach(function (r) { if (i >= base[r] && i < base[r] + sp.roles[r].length) cell = [r, i - base[r]]; });
+        row.push(cell);
+      }
+      g.push(row);
+    }
+    return g;
+  }
+  /* 表 → 文字の 並び（ゲームが 読む 形）に もどす */
+  function encode(name) {
+    var sp = AVATAR_SPRITES[name], g = grids[name], base = { f: 0 }, n = sp.fixed.length;
+    roleList(sp).forEach(function (r) { base[r] = n; n += sp.roles[r].length; });
+    sp.rows = g.map(function (row) {
+      return row.map(function (c) { return c ? CH.charAt(base[c[0]] + c[1]) : " "; }).join("").replace(/ +$/, "");
+    });
+  }
+  function cellColor(sp, c) {
+    if (c[0] === "f") { var h = sp.fixed[c[1]]; return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
+    return avatarShade(sp.native[c[0]], sp.roles[c[0]][c[1]]);
+  }
+
+  function draw() {
+    var sp = AVATAR_SPRITES[cur], g = grids[cur];
+    stage.width = sp.w * Z; stage.height = sp.h * Z;
+    sx.fillStyle = "#2a3550"; sx.fillRect(0, 0, stage.width, stage.height);
+    for (var y = 0; y < sp.h; y++) for (var x = 0; x < sp.w; x++) {
+      var c = g[y][x];
+      if (!c) { if ((x + y) & 1) { sx.fillStyle = "#2f3b5a"; sx.fillRect(x * Z, y * Z, Z, Z); } continue; }
+      var col = cellColor(sp, c);
+      if (showRoles) {
+        var t = ROLE_TINT[c[0]], lum = (col[0] + col[1] + col[2]) / 765;
+        col = t ? [t[0] * (0.35 + lum * 0.65), t[1] * (0.35 + lum * 0.65), t[2] * (0.35 + lum * 0.65)] : [60 + lum * 40, 66 + lum * 40, 90 + lum * 40];
+      }
+      sx.fillStyle = "rgb(" + (col[0] | 0) + "," + (col[1] | 0) + "," + (col[2] | 0) + ")";
+      sx.fillRect(x * Z, y * Z, Z, Z);
+    }
+    if (showGrid) {
+      sx.fillStyle = "rgba(255,255,255,0.07)";
+      for (x = 1; x < sp.w; x++) sx.fillRect(x * Z, 0, 1, stage.height);
+      for (y = 1; y < sp.h; y++) sx.fillRect(0, y * Z, stage.width, 1);
+    }
+  }
+
+  /* ゲームでの 見え方：この 型を 使う しょくぎょう・髪・はだ を 変えて ならべる */
+  function preview() {
+    encode(cur); avatarCache = {}; avatarCacheCount = 0;
+    var box = document.getElementById("prev"), style = cur.split("_")[0], gender = cur.split("_")[1];
+    box.innerHTML = "";
+    var jobs = JOBS.filter(function (j) { return (AVATAR_STYLE[j.outfit] || "coder") === style; });
+    var weapons = ITEMS.filter(function (i) { return i.slot === "weapon"; });
+    var hair = AVATAR_PARTS.hairColor, skin = AVATAR_PARTS.skin, list = [];
+    jobs.forEach(function (j, i) { list.push([{ gender: gender, hairColor: "brown", skin: "medium" }, j.key, false, i === 0 ? weapons[1] : null, j.name]); });
+    hair.forEach(function (h, i) { list.push([{ gender: gender, hairColor: h.key, skin: skin[i % skin.length].key }, jobs[0].key, false, null, h.label + "・" + skin[i % skin.length].label]); });
+    list.push([{ gender: gender, hairColor: "brown", skin: "medium" }, jobs[0].key, true, weapons[3], "いろちがい"]);
+    list.forEach(function (a) {
+      var d = document.createElement("div"), c = document.createElement("canvas");
+      d.appendChild(c); drawAvatar(c, a[0], a[1], 5, a[2], a[3]);
+      var s = document.createElement("div"); s.textContent = a[4]; d.appendChild(s); box.appendChild(d);
+    });
+  }
+
+  function palette() {
+    var sp = AVATAR_SPRITES[cur], pf = document.getElementById("pal-f"), pr = document.getElementById("pal-r");
+    pf.innerHTML = ""; pr.innerHTML = "";
+    function sw(cell, parent) {
+      var e = document.createElement("span"), c = cellColor(sp, cell);
+      e.className = "sw" + (brush && brush[0] === cell[0] && brush[1] === cell[1] ? " sel" : "");
+      e.style.background = "rgb(" + c.join(",") + ")";
+      e.onclick = function () { brush = cell; setTool("pen"); palette(); };
+      parent.appendChild(e);
+    }
+    sp.fixed.forEach(function (h, i) { sw(["f", i], pf); });
+    roleList(sp).forEach(function (r) {
+      var row = document.createElement("div"), lab = document.createElement("span");
+      row.className = "row"; lab.className = "lab"; lab.textContent = ROLE_LABEL[r]; row.appendChild(lab);
+      sp.roles[r].forEach(function (t, i) { sw([r, i], row); });
+      pr.appendChild(row);
+    });
+    document.getElementById("sw-erase").className = "sw erase" + (brush ? "" : " sel");
+  }
+
+  function setTool(t) {
+    tool = t;
+    ["pen", "pick", "fill"].forEach(function (k) { document.getElementById("t-" + k).className = k === t ? "on" : ""; });
+  }
+  function same(a, b) { return (!a && !b) || (a && b && a[0] === b[0] && a[1] === b[1]); }
+  function snapshot() {
+    undo.push([cur, JSON.stringify(grids[cur])]);
+    if (undo.length > 80) undo.shift();
+  }
+  function store() {
+    encode(cur);
+    try { localStorage.setItem(KEY, JSON.stringify(AVATAR_SPRITES)); } catch (e) { /* 残せなくても 作業は できる */ }
+  }
+  function act(x, y, first) {
+    var sp = AVATAR_SPRITES[cur], g = grids[cur];
+    if (x < 0 || y < 0 || x >= sp.w || y >= sp.h) return;
+    if (tool === "pick") { brush = g[y][x] ? g[y][x].slice() : null; setTool("pen"); palette(); return; }
+    if (same(g[y][x], brush)) return;
+    if (first) snapshot();
+    if (tool === "fill") {
+      var from = g[y][x], st = [[x, y]];
+      while (st.length) {
+        var p = st.pop(), px = p[0], py = p[1];
+        if (px < 0 || py < 0 || px >= sp.w || py >= sp.h || !same(g[py][px], from)) continue;
+        g[py][px] = brush ? brush.slice() : null;
+        st.push([px + 1, py], [px - 1, py], [px, py + 1], [px, py - 1]);
+      }
+    } else g[y][x] = brush ? brush.slice() : null;
+    draw();
+  }
+  function pos(e) {
+    var r = stage.getBoundingClientRect();
+    return [Math.floor((e.clientX - r.left) / r.width * AVATAR_SPRITES[cur].w), Math.floor((e.clientY - r.top) / r.height * AVATAR_SPRITES[cur].h)];
+  }
+  stage.addEventListener("pointerdown", function (e) {
+    e.preventDefault(); down = true;
+    var p = pos(e), keep = tool;
+    if (e.button === 2 || e.altKey) tool = "pick";
+    act(p[0], p[1], true);
+    if (keep !== tool && tool === "pick") tool = keep;
+  });
+  stage.addEventListener("pointermove", function (e) {
+    var p = pos(e), c = (grids[cur][p[1]] || [])[p[0]];
+    say("x " + p[0] + "・y " + p[1] + "　" + (c ? (c[0] === "f" ? "そのままの 色 " + AVATAR_SPRITES[cur].fixed[c[1]] : ROLE_LABEL[c[0]] + "（明るさ " + (c[1] + 1) + "）") : c === null ? "透明" : ""));
+    if (down && tool === "pen") act(p[0], p[1], false);
+  });
+  window.addEventListener("pointerup", function () { if (down) { down = false; store(); preview(); } });
+  stage.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  document.getElementById("t-pen").onclick = function () { setTool("pen"); };
+  document.getElementById("t-pick").onclick = function () { setTool("pick"); };
+  document.getElementById("t-fill").onclick = function () { setTool("fill"); };
+  document.getElementById("sw-erase").onclick = function () { brush = null; setTool("pen"); palette(); };
+  document.getElementById("view").onclick = function () { showRoles = !showRoles; this.className = showRoles ? "on" : ""; draw(); };
+  document.getElementById("grid").onclick = function () { showGrid = !showGrid; this.className = showGrid ? "on" : ""; draw(); };
+  function doUndo() {
+    var u = undo.pop();
+    if (!u) { say("もどせる 作業が ありません"); return; }
+    grids[u[0]] = JSON.parse(u[1]); select(u[0]); store();
+  }
+  document.getElementById("undo").onclick = doUndo;
+  window.addEventListener("keydown", function (e) { if ((e.ctrlKey || e.metaKey) && e.key === "z") { e.preventDefault(); doUndo(); } });
+  document.getElementById("addcol").onclick = function () {
+    var sp = AVATAR_SPRITES[cur], hex = document.getElementById("newcol").value.toLowerCase(), i = sp.fixed.indexOf(hex), total = sp.fixed.length;
+    roleList(sp).forEach(function (r) { total += sp.roles[r].length; });
+    if (i < 0) {
+      if (total >= CH.length) { say("これ以上 色を 足せません（1体 " + CH.length + " 色まで）"); return; }
+      sp.fixed.push(hex); i = sp.fixed.length - 1;
+    }
+    brush = ["f", i]; setTool("pen"); palette(); store();
+  };
+  document.getElementById("reset").onclick = function () {
+    if (!confirm(NAMES[cur] + " を、ページを 開いた ときの ファイルの 状態に もどします。よろしいですか？")) return;
+    snapshot();
+    AVATAR_SPRITES[cur] = JSON.parse(original)[cur]; grids[cur] = decode(AVATAR_SPRITES[cur]);
+    select(cur); store();
+  };
+
+  /* 書き出し：tools/avatar/build.py が 作る ファイルと 同じ 形。先頭に EDITED と 書いて、画像からの 作り直しで 消えない ように する */
+  function fileText() {
+    Object.keys(grids).forEach(encode);
+    var json = JSON.stringify(AVATAR_SPRITES).replace(/"rows":\[/g, '"rows":[\n').replace(/","/g, '",\n"');
+    return "/* =========================================================\n * STUDY QUEST アバターの 絵（js/avatar_sprites.js）\n" +
+      " * EDITED：編集ページ（tools/avatar/editor.html）で 手直し ずみ。直す ときも 編集ページを 使う。\n" +
+      " *   （tools/avatar/build.py で 画像から 作り直すと 手直しが 消える。--force を つけない かぎり 止まる）\n" +
+      " * 1文字 = 1ドット。fixed は そのままの 色、roles は ぬり直せる 部分（h=髪 s=はだ o=上着 a=アクセント）の 明るさの 段階。\n" +
+      " * 文字の 並び：fixed の 色 → h → s → o → a の 段階（CHARS の 順）。空白は 透明。\n" +
+      " * ========================================================= */\n" +
+      "var AVATAR_SPRITE_CHARS = " + JSON.stringify(CH) + ";\nvar AVATAR_SPRITES = " + json + ";\n";
+  }
+  document.getElementById("export").onclick = function () {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([fileText()], { type: "text/javascript" }));
+    a.download = "avatar_sprites.js"; document.body.appendChild(a); a.click(); a.remove();
+    say("avatar_sprites.js を 保存しました。リポジトリの js/avatar_sprites.js と 入れかえて ください。");
+  };
+  document.getElementById("copy").onclick = function () {
+    var t = fileText();
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { say("コピーしました（" + t.length + " 文字）"); }, function () { say("コピー できませんでした。「書き出す」を 使って ください。"); });
+    else say("この ブラウザでは コピー できません。「書き出す」を 使って ください。");
+  };
+
+  function select(name) {
+    cur = name;
+    var tabs = document.getElementById("tabs"); tabs.innerHTML = "";
+    Object.keys(NAMES).forEach(function (n) {
+      var b = document.createElement("button");
+      b.textContent = NAMES[n]; b.className = n === cur ? "on" : "";
+      b.onclick = function () { select(n); };
+      tabs.appendChild(b);
+    });
+    if (brush && (brush[0] !== "f" ? !AVATAR_SPRITES[cur].roles[brush[0]] : brush[1] >= AVATAR_SPRITES[cur].fixed.length)) brush = ["f", 0];
+    palette(); draw(); preview();
+  }
+
+  /* 前回の 作業が ブラウザに 残って いれば 続きから（絵の 大きさが 同じ ときだけ） */
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved) Object.keys(NAMES).forEach(function (n) {
+      if (saved[n] && saved[n].w === AVATAR_SPRITES[n].w && saved[n].h === AVATAR_SPRITES[n].h) { AVATAR_SPRITES[n].rows = saved[n].rows; AVATAR_SPRITES[n].fixed = saved[n].fixed; }
+    });
+  } catch (e) { /* 読めなければ ファイルの 状態から */ }
+  Object.keys(NAMES).forEach(function (n) { grids[n] = decode(AVATAR_SPRITES[n]); });
+  select(cur);
+})();
+</script>
+</body>
+</html>

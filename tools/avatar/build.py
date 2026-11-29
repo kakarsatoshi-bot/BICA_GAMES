@@ -61,6 +61,8 @@ RULES = {
 }
 # 機器の 画面の 光（ゲームが 半透明で 描く）：[中心x, 中心y, 半径, 色]
 GLOW = {"coder_boy": [43, 42, 13, "#7dffa0"], "coder_girl": [39, 38, 13, "#7dffa0"]}   # スマホの 立体映像は 絵に 入って いるので 足さない
+# 機器の 画面の 位置（ここから デジタルの 手が のびる）
+DEVICE = {"coder_boy": [43, 43], "coder_girl": [39, 39], "creator_boy": [45, 50], "creator_girl": [45, 48], "hacker_boy": [43, 43], "hacker_girl": [50, 41]}
 LEVELS = 7        # 役わりの ある ドットの、明るさの 段階の 数
 FIXED_COLORS = 30 # そのままの ドットの 色数
 CHARS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+-*/<>"
@@ -174,6 +176,18 @@ def classify(name, im):
             for rl, boxes, pred in RULES[name]:
                 if any(bx0 <= x < bx1 and by0 <= y < by1 for bx0, by0, bx1, by1 in boxes) and pred(hh, ll, ss):
                     role[y, x] = rl; break
+    # ぬり分けの もれ：上着・アクセントに かこまれた 点（こい かげ など）は、同じ 役わりに 入れる。
+    # （入れないと、明るい 色に ぬり直した とき、もとの 色の 点が 残って 見える）
+    for _ in range(3):
+        add = []
+        for y in range(1, h - 1):
+            for x in range(1, w - 1):
+                if role[y, x] != ".": continue
+                ns = [role[y + dy, x + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx]
+                for rl in "oa":
+                    if ns.count(rl) >= 6: add.append((y, x, rl)); break
+        if not add: break
+        for y, x, rl in add: role[y, x] = rl
     return a, role
 
 def build_sprite(name, im):
@@ -216,9 +230,13 @@ def build_sprite(name, im):
             elif rl == ".": row += CHARS[remap[qi[fi]]]; fi += 1
             else: row += CHARS[base[rl] + tmap[(y, x)]]
         rows.append(row.rstrip())
-    return {"w": w, "h": h, "glow": GLOW.get(name), "fixed": fixed, "roles": roles, "native": native, "rows": rows}, role
+    return {"w": w, "h": h, "glow": GLOW.get(name), "dev": DEVICE[name], "fixed": fixed, "roles": roles, "native": native, "rows": rows}, role
 
 def main():
+    out = os.path.join(ROOT, "js", "avatar_sprites.js")
+    if os.path.exists(out) and "EDITED" in open(out, encoding="utf-8").read(400) and "--force" not in sys.argv:
+        raise SystemExit("js/avatar_sprites.js は 編集ページ（tools/avatar/editor.html）で 手直し されて います。\n"
+                         "画像から 作り直すと 手直しが 消えます。それでも 作り直す ときは --force を つけて ください。")
     sprites = extract(); data = {}; rolemaps = {}
     for name in NAMES:
         data[name], rolemaps[name] = build_sprite(name, sprites[name])
