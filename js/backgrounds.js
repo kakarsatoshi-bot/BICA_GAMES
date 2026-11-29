@@ -58,7 +58,8 @@ var StageBg = (function () {
     temple:  { seed: 21, ruinL: 0.6, ruinR: 0.6, lamp: 1, vend: 1 },
     vault:   { seed: 22, ruinL: 0.75, ruinR: 0.4, vend: 1, lamp: 1 },
     shrine:  { seed: 23, trees: 3, ruinL: 0, ruinR: 0, lamp: 1 },
-    final:   { seed: 24, ruinL: 1, ruinR: 1, doom: 1 }
+    final:   { seed: 24, ruinL: 1, ruinR: 1, doom: 1 },
+    title:   { seed: 31, trees: 3, ruinL: 0.8, ruinR: 0.55, pylon: 1, vend: 1, lamp: 1 }   // タイトル画面の うしろ
   };
 
   /* クエストID → 背景テーマの対応表（新しいクエストを足したらここにも追記） */
@@ -537,6 +538,33 @@ var StageBg = (function () {
     return true;
   }
 
+  /* ---------- タイトル画面の うしろ：画面いっぱいの「だれも いない 世界」 ----------
+   * 1ドットを 大きめ（画面の 高さの 約 1/160）に して、戦闘より ひろい 景色を 見せる。あかりは ぜんぶ ともっている。 */
+  var bd = null;
+  function tickBackdrop() {
+    requestAnimationFrame(tickBackdrop);
+    var scr = document.getElementById("screen-title");
+    if (!bd || !scr || !scr.classList.contains("active") || document.hidden) return;
+    var t = now(), low = isLow();
+    if (t - bd.last < (low ? 2 : 0.08)) return;
+    bd.last = t;
+    var k = Math.max(2, Math.round(window.innerHeight / 160));
+    var W = Math.ceil(window.innerWidth / k), H = Math.ceil(window.innerHeight / k), tod = timeOfDay(), key = [W, H, tod].join("|");
+    if (key !== bd.key) {
+      bd.key = key;
+      bd.scene = build("title", tod, W, H, Math.round(H * 0.7), W / 2);
+      bd.cv.width = W; bd.cv.height = H;
+      bd.cv.setAttribute("data-tod", tod);
+    }
+    paintScene(bd.cv.getContext("2d"), bd.scene, low ? 1.2 : t, 1, false, 0);
+  }
+  function backdrop(canvas) {
+    if (!canvas) return;
+    var first = !bd;
+    bd = { cv: canvas, last: 0, key: "" };
+    if (first) requestAnimationFrame(tickBackdrop);
+  }
+
   /* こちらの こうげきの エフェクト（正解したとき）。動かせない ときは false（よぶ側が むかしの 演出に する） */
   function playerAttack(kind, o) {
     if (!enemy || !bgCv || isLow() || !geo || !geo.shown) return false;
@@ -546,7 +574,7 @@ var StageBg = (function () {
   }
 
   return {
-    draw: draw, setLight: setLight, setEnemy: setEnemy, attack: attack, playerAttack: playerAttack, timeOfDay: timeOfDay,
+    draw: draw, setLight: setLight, setEnemy: setEnemy, attack: attack, playerAttack: playerAttack, backdrop: backdrop, timeOfDay: timeOfDay,
     forQuest: function (questId) { return QUEST_BG[questId] || "grass"; }
   };
 })();

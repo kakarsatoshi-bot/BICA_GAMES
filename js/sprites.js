@@ -295,6 +295,10 @@ function drawSprite(canvas, shapeKey, paletteKey, scale) {
     MonsterHD.draw(canvas, shapeKey, paletteKey, Math.round(scale * 12));
     return;
   }
+  if ((shapeKey === "chestClosed" || shapeKey === "chestOpen") && typeof PixelIcon !== "undefined") {
+    PixelIcon.chest(canvas, shapeKey === "chestOpen", Math.round(scale * 14));
+    return;
+  }
   var rows = MONSTER_SHAPES[shapeKey] || FX_SHAPES[shapeKey];
   var pal = PIXEL_PALETTES[paletteKey] || PIXEL_PALETTES.green;
   var w = rows[0].length, h = rows.length;

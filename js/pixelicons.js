@@ -525,6 +525,41 @@ var PixelIcon = (function () {
     return true;
   }
 
+  /* ---------- たからばこ（32×28） ---------- */
+  var chestBuf = null;
+  function chest(canvas, open, px) {
+    var CW = 32, CH = 28;
+    if (!chestBuf) chestBuf = new P.Buf(CW, CH);
+    var b = chestBuf, wood = ramp("#a8703a"), dark = ramp("#6a4424"), gold = ramp(GOLD), i;
+    b.clear();
+    if (open) {
+      /* ふたが うしろに ひらいて、中から 金色の ひかり */
+      b.group(dark, 3, function (m) { m.P([[4, 3], [28, 3], [29, 12], [3, 12]]); });
+      b.group(gold, 1.6, function (m) { m.R(7, 3, 3, 9); m.R(22, 3, 3, 9); });
+      b.group(ramp("#ffe27a", "#b06a1a", "#ffffff"), 3, function (m) { m.E(16, 13.5, 11.5, 3.6); });
+      [[9, 8], [16, 5], [23, 9], [13, 10], [20, 7]].forEach(function (q, k) { b.set(q[0], q[1], WHITE); if (k % 2 === 0) { b.set(q[0] - 1, q[1], "#fff3c4"); b.set(q[0] + 1, q[1], "#fff3c4"); b.set(q[0], q[1] - 1, "#fff3c4"); b.set(q[0], q[1] + 1, "#fff3c4"); } });
+    } else {
+      b.group(wood, 4, function (m) { m.E(16, 11, 13, 7.5); m.R(3, 10, 26, 4); });
+      for (i = 6; i < 27; i += 5) b.line(i, 5, i, 12, dark[1]);
+      b.group(gold, 1.6, function (m) { m.R(7, 4.2, 3, 10); m.R(22, 4.2, 3, 10); });
+    }
+    b.group(wood, 3.5, function (m) { m.R(3, 14, 26, 12); });
+    for (i = 18; i < 26; i += 4) b.rect(4, i, 24, 1, dark[1]);
+    b.group(gold, 1.6, function (m) { m.R(7, 14, 3, 12); m.R(22, 14, 3, 12); });
+    b.group(gold, 1.4, function (m) { m.R(3, 13.4, 26, 2); });
+    b.group(gold, 2, function (m) { m.R(13.5, 13, 5, 6); });
+    b.rect(15.5, 15, 1, 2, "#3a2a1a");
+    b.outline();
+    var dpr = window.devicePixelRatio || 1, F = Math.max(1, Math.ceil(px * dpr / CW));
+    canvas.width = CW * F; canvas.height = CH * F;
+    canvas.style.width = px + "px"; canvas.style.height = Math.round(px * CH / CW) + "px";
+    canvas.style.imageRendering = "auto";
+    var c = canvas.getContext("2d");
+    c.imageSmoothingEnabled = false;
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    c.drawImage(b.render(), 0, 0, canvas.width, canvas.height);
+  }
+
   /* 文字の 中に まざる 小さな しるし（12×12） */
   function heart(col, shine) {
     return function (b) {
@@ -643,5 +678,5 @@ var PixelIcon = (function () {
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch); else watch();
 
-  return { ICONS: ICONS, ITEMS: ITEMS, draw: draw, item: item, apply: apply };
+  return { ICONS: ICONS, ITEMS: ITEMS, draw: draw, item: item, chest: chest, apply: apply };
 })();
