@@ -447,7 +447,9 @@ var Lesson = (function () {
           if (it && it.text != null) return n + String(it.text).length * 0.45 + 1;
           return n + Math.max(1, Array.from(String(it)).length) + 0.4;
         }, 0);
-        if (len > 9) r.style.fontSize = Math.max(3.6, 80 / len) + "cqw";
+        /* ながい 文は 字を 小さくしすぎず、おりかえして 2ぎょうに する */
+        if (len > 22) { r.style.fontSize = "3.9cqw"; r.classList.add("ls-pic-wrap"); }
+        else if (len > 9) r.style.fontSize = Math.max(3.9, 84 / len) + "cqw";
       });
     },
 
@@ -587,6 +589,7 @@ var Lesson = (function () {
       var bins = {};
       p.bins.forEach(function (b, i) {
         var d = el("div", "ls-bin", null, box);
+        d.style.width = Math.min(28, 94 / n - 2) + "cqw";
         el("div", "ls-bin-pic", b.pic, d);
         el("div", "ls-bin-label", b.label, d);
         el("div", "ls-bin-got", "", d);
@@ -596,7 +599,7 @@ var Lesson = (function () {
       var left = p.items.length;
       var items = shuffleCopy(p.items);
       items.forEach(function (it, i) {
-        var e = el("div", "ls-bin-item ls-target", it.pic, box);
+        var e = el("div", "ls-bin-item ls-target" + (it.text ? " is-text" : ""), it.pic || it.text, box);
         e.dataset.multi = "1";
         c.place(e, (i + 0.5) * 100 / items.length, 22);
         c.draggable(e, function (x, y) {
@@ -608,7 +611,8 @@ var Lesson = (function () {
               if (keys[k] === it.bin) {
                 e.dataset.locked = "1";
                 e.classList.add("ls-gone");
-                b.querySelector(".ls-bin-got").textContent += it.pic;
+                b.querySelector(".ls-bin-got").textContent += it.pic || "✅";
+                if (it.text) b.classList.add("ls-bin-done");
                 b.classList.add("ls-bounce");
                 Sound.select();
                 c.after(300, function () { b.classList.remove("ls-bounce"); });
@@ -1050,6 +1054,219 @@ var Lesson = (function () {
         pos++;
         if (pos >= p.run.length) finishRun();
       });
+    },
+
+    /* ---------- マネジメント：アローダイアグラム ----------
+     * 作業 A〜E（やじるし）と にっすう。みち（スタート→ゴール）を ぜんぶ たし、いちばん ながい みち ＝ クリティカルパス。
+     * mode なし：みちを 1つずつ たして 見せる／"critical"：クリティカルパスを 赤く／"find"：カードを おして たし、さいたんの にっすうを こたえる */
+    arrow: function (c, p) {
+      var box = el("div", "ls-ad", null, c.stage);
+      c.layer = box;
+      var N = { s: [7, 46], m1: [38, 18], m2: [38, 74], g: [70, 46] };
+      var T = { A: ["s", "m1", 3], B: ["s", "m2", 2], C: ["m1", "g", 4], D: ["m2", "g", 6], E: ["m1", "m2", 1] };
+      var PATHS = [["A", "C"], ["B", "D"], ["A", "E", "D"]];
+      var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 100 100");
+      svg.setAttribute("preserveAspectRatio", "none");
+      svg.setAttribute("class", "ls-ad-svg");
+      var lineEls = {}, labelEls = {};
+      Object.keys(T).forEach(function (k) {
+        var a = N[T[k][0]], b = N[T[k][1]];
+        var l = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        /* まるの ふちで とめる（やじるしの 先が まるに かくれないように） */
+        /* ぶたいは 16:10 なので、たての 1 は よこの 0.625 ぶん。長さは 見た目（よこの 単位）で はかる */
+        var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.sqrt(dx * dx + dy * 0.625 * dy * 0.625), r = 5.5;
+        var x2 = b[0] - dx / len * r, y2 = b[1] - dy / len * r;
+        l.setAttribute("x1", a[0] + dx / len * r); l.setAttribute("y1", a[1] + dy / len * r);
+        l.setAttribute("x2", x2); l.setAttribute("y2", y2);
+        l.setAttribute("vector-effect", "non-scaling-stroke");
+        svg.appendChild(l);
+        lineEls[k] = l;
+        var head = el("div", "ls-ad-head", "▶", box);
+        c.place(head, x2, y2);
+        head.style.transform = "translate(-70%, -50%) rotate(" + (Math.atan2(dy * 0.625, dx) * 180 / Math.PI) + "deg)";
+        head.style.transformOrigin = "70% 50%";
+        var lab = el("div", "ls-ad-task", k + " " + T[k][2] + "日", box);
+        c.place(lab, (a[0] + b[0]) / 2 + (k === "E" ? 6 : 0), (a[1] + b[1]) / 2 - (k === "E" ? 0 : 6));
+        labelEls[k] = lab;
+      });
+      box.appendChild(svg);
+      Object.keys(N).forEach(function (k) {
+        var n = el("div", "ls-ad-node", k === "s" ? "S" : k === "g" ? "G" : "", box);
+        c.place(n, N[k][0], N[k][1]);
+      });
+      var panel = el("div", "ls-ad-panel", null, box);
+      function sum(path) { return path.reduce(function (n, k) { return n + T[k][2]; }, 0); }
+      function text(path) { return path.join("→") + "　" + path.map(function (k) { return T[k][2]; }).join("＋") + " ＝ " + sum(path) + "日"; }
+      function hl(path, cls) {
+        Object.keys(lineEls).forEach(function (k) {
+          var on = path && path.indexOf(k) >= 0;
+          lineEls[k].setAttribute("class", on ? cls : "");
+          labelEls[k].classList.toggle(cls, !!on);
+        });
+      }
+      var cards = PATHS.map(function (path) {
+        var cd = el("div", "ls-ad-card", path.join("→") + "　？", panel);
+        return cd;
+      });
+      var longest = PATHS.reduce(function (a, b) { return sum(b) > sum(a) ? b : a; });
+      if (!p.mode || p.mode === "critical") {
+        var list = [];
+        if (!p.mode) PATHS.forEach(function (path, i) {
+          list.push([i ? 1500 : 500, function () { hl(path, "on"); cards[i].textContent = text(path); cards[i].classList.add("on"); Sound.select(); }]);
+        });
+        else {
+          PATHS.forEach(function (path, i) { cards[i].textContent = text(path); });
+          list.push([500, function () { hl(longest, "crit"); cards[PATHS.indexOf(longest)].classList.add("crit"); c.pop("🔴 さいたん " + sum(longest) + "日", cards[PATHS.indexOf(longest)]); }]);
+        }
+        c.loop(function () {
+          hl(null, "on"); hl(null, "crit");
+          cards.forEach(function (cd, i) { cd.classList.remove("on", "crit"); if (!p.mode) cd.textContent = PATHS[i].join("→") + "　？"; });
+        }, list, 1800);
+        return;
+      }
+      /* さがす：カードを おして たす ➡ ぜんぶ たしたら「さいたん なんにち？」 */
+      var opened = 0;
+      var ask = el("div", "ls-pc-ask hidden", null, panel);
+      c.target = function () { return panel.querySelector(".ls-ad-card:not(.on)") || ask.querySelector(".ls-pc-choice:not(:disabled)"); };
+      cards.forEach(function (cd, i) {
+        cd.classList.add("ls-target", "ls-pick");
+        cd.addEventListener("click", function () {
+          if (cur.ok || cd.classList.contains("on")) return;
+          cd.classList.add("on");
+          cd.classList.remove("ls-target");
+          cd.textContent = text(PATHS[i]);
+          hl(PATHS[i], "on");
+          Sound.select();
+          opened++;
+          if (opened === PATHS.length) showAsk();
+        });
+      });
+      function showAsk() {
+        ask.classList.remove("hidden");
+        el("div", "ls-pc-ask-q", "❓ さいたん なんにち？", ask);
+        var row = el("div", "ls-pc-ask-row", null, ask);
+        ["7日", "8日", "10日"].forEach(function (t) {
+          var b = el("button", "ls-pc-choice", t, row);
+          b.type = "button";
+          b.addEventListener("click", function () {
+            if (cur.ok) return;
+            if (t === sum(longest) + "日") { hl(longest, "crit"); cards[PATHS.indexOf(longest)].classList.add("crit"); c.done(); }
+            else { b.disabled = true; b.classList.add("wrong"); c.miss(row.children[2]); }
+          });
+        });
+      }
+    },
+
+    /* ---------- マネジメント：バーンダウンチャート ---------- */
+    burndown: function (c) {
+      var box = el("div", "ls-bd", null, c.stage);
+      c.layer = box;
+      var plan = [10, 8, 6, 4, 2, 0], real = [10, 9, 8, 6, 5, 4];
+      var W = 100, H = 100, X0 = 12, X1 = 92, Y0 = 84, Y1 = 10;
+      function xy(i, v) { return [X0 + (X1 - X0) * i / 5, Y0 - (Y0 - Y1) * v / 10]; }
+      var svgNS = "http://www.w3.org/2000/svg";
+      var svg = document.createElementNS(svgNS, "svg");
+      svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+      svg.setAttribute("preserveAspectRatio", "none");
+      svg.setAttribute("class", "ls-bd-svg");
+      function line(pts, cls) {
+        var pl = document.createElementNS(svgNS, "polyline");
+        pl.setAttribute("points", pts.map(function (q) { return q.join(","); }).join(" "));
+        pl.setAttribute("class", cls);
+        pl.setAttribute("vector-effect", "non-scaling-stroke");
+        svg.appendChild(pl);
+        return pl;
+      }
+      line([[X0, Y1 - 2], [X0, Y0], [X1 + 2, Y0]], "axis");
+      line(plan.map(function (v, i) { return xy(i, v); }), "plan");
+      var realLine = line([xy(0, real[0])], "real");
+      box.appendChild(svg);
+      c.place(el("div", "ls-bd-label ls-bd-y", "のこりの しごと", box), 2, 4);
+      c.place(el("div", "ls-bd-label", "ひにち ➡", box), 86, 92);
+      var lp = xy(4, plan[4]);
+      c.place(el("div", "ls-bd-tag plan", "よてい", box), lp[0] + 2, lp[1] + 8);
+      var tag = el("div", "ls-bd-tag real", "じっさい", box);
+      var pts = [xy(0, real[0])];
+      var list = real.slice(1).map(function (v, i) {
+        return [i ? 700 : 500, function () {
+          pts.push(xy(i + 1, v));
+          realLine.setAttribute("points", pts.map(function (q) { return q.join(","); }).join(" "));
+          var q = pts[pts.length - 1];
+          c.place(tag, q[0] + 2, q[1] - 8);
+          if (i === real.length - 2) c.pop("⚠️ よていより うえ ＝ おくれ", tag);
+        }];
+      });
+      c.loop(function () { pts = [xy(0, real[0])]; realLine.setAttribute("points", pts[0].join(",")); c.place(tag, pts[0][0] + 8, pts[0][1] + 2); }, list, 2000);
+    },
+
+    /* ---------- ストラテジ：りえきの けいさん（きっさてん） ----------
+     * 1ぱい 500円、ざいりょう 200円、やちん 1日 3,000円。りえき ＝ 300 × おきゃく － 3,000
+     * target なし：おきゃくを 0→16人に ふやして 見せる（10人で そんえきぶんきてん）／target：＋－で その りえきに する */
+    profit: function (c, p) {
+      var box = el("div", "ls-pf", null, c.stage);
+      c.layer = box;
+      var PRICE = 500, VAR = 200, FIX = 3000, MAX = 10000;
+      var head = el("div", "ls-pf-head", null, box);
+      el("div", "ls-pf-rule", "☕ 500円 ／ ざいりょう 200円 ／ やちん 3,000円", head);
+      var countRow = el("div", "ls-pf-count", null, box);
+      var minus = el("button", "ls-keybtn ls-pf-btn", "－", countRow);
+      var countEl = el("div", "ls-pf-n", "", countRow);
+      var plus = el("button", "ls-keybtn ls-pf-btn", "＋", countRow);
+      minus.type = plus.type = "button";
+      var bars = el("div", "ls-pf-bars", null, box);
+      function bar(label) {
+        var col = el("div", "ls-pf-col", null, bars);
+        var area = el("div", "ls-pf-area", null, col);
+        el("div", "ls-pf-lab", label, col);
+        var val = el("div", "ls-pf-val", "", col);
+        return { area: area, val: val };
+      }
+      var sales = bar("💴 うりあげ"), cost = bar("💸 ひよう");
+      var sFill = el("div", "ls-pf-fill sales", null, sales.area);
+      var cFix = el("div", "ls-pf-fill fix", "やちん", cost.area);
+      var cVar = el("div", "ls-pf-fill var", null, cost.area);
+      var res = el("div", "ls-pf-res", "", box);
+      var n = 0;
+      function yen(v) { return (v < 0 ? "－" : "") + Math.abs(v).toLocaleString("ja-JP") + "円"; }
+      function render() {
+        var s = PRICE * n, k = FIX + VAR * n, r = s - k;
+        countEl.textContent = "👥 " + n + "人";
+        sFill.style.height = Math.min(100, s / MAX * 100) + "%";
+        cFix.style.height = (FIX / MAX * 100) + "%";
+        cVar.style.height = Math.min(100 - FIX / MAX * 100, VAR * n / MAX * 100) + "%";
+        sales.val.textContent = yen(s);
+        cost.val.textContent = yen(k);
+        res.textContent = "💰 りえき " + yen(r) + (r === 0 ? "（そんえきぶんきてん）" : "");
+        res.className = "ls-pf-res " + (r > 0 ? "plus" : r < 0 ? "minus" : "zero");
+        return r;
+      }
+      render();
+      if (p.target == null) {
+        minus.disabled = plus.disabled = true;
+        var list = [];
+        for (var i = 1; i <= 16; i++) (function (k) {
+          list.push([k === 1 ? 500 : 420, function () {
+            n = k;
+            var r = render();
+            if (r === 0) { Sound.heal(); c.pop("⚖️ そんえきぶんきてん", res); }
+          }]);
+        })(i);
+        list.push([0, function () {}]);
+        c.loop(function () { n = 0; render(); }, list, 2400);
+        return;
+      }
+      var goal = el("div", "ls-bits-goal ls-pf-goal", "🎯 りえき " + yen(p.target), countRow.parentNode);
+      plus.classList.add("ls-target");
+      c.target = function () { return (PRICE - VAR) * n - FIX < p.target ? plus : minus; };
+      function change(d) {
+        if (cur.ok) return;
+        n = Math.max(0, Math.min(30, n + d));
+        Sound.select();
+        if (render() === p.target) { goal.classList.add("ok"); c.done(); }
+      }
+      plus.addEventListener("click", function () { change(1); });
+      minus.addEventListener("click", function () { change(-1); });
     },
 
     /* マウスを うごかす ➡ やじるしが うごく */
@@ -1993,7 +2210,7 @@ var Lesson = (function () {
       var b = el("button", "ls-choice", null, box);
       b.type = "button";
       if (ch.keys) c.keycaps(ch.keys, b, "big");
-      else if (ch.text != null) el("span", "ls-choice-text", ch.text, b);
+      else if (ch.text != null) el("span", "ls-choice-text" + (String(ch.text).length > 6 ? " long" : ""), ch.text, b);
       else el("span", "ls-choice-pic", ch.pic, b);
       if (ch.sub) el("span", "ls-choice-sub", ch.sub, b);
       b.onclick = function () {

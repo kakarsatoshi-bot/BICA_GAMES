@@ -3876,11 +3876,14 @@ function openQuestList(subjectKey) {
 }
 
 /* 本番の クエスト一覧の 入り口に「🔰 はじめて？」の カードを出す（はじめての ぼうけんの へやへ）。
- * エクセルの とう → エクセルの はじまりの へや、IPA 科目A → IPAの はじまりの へや、科目B → 科目B の じゅんび（擬似言語）。
+ * エクセルの とう → エクセルの はじまりの へや、IPA 科目A → IPAの はじまりの へや ＋ マネジメント・ストラテジの へや、
+ * 科目B → 科目B の じゅんび（擬似言語）。
  * その へやを ぜんぶ クリアしたら 出さない。はじめての ぼうけんを えらべない せってい（config.js）でも 出さない */
-var LESSON_BRIDGES = { excel: "xl0", fe_a: "fe0", fe_b: "feb0" };
+var LESSON_BRIDGES = { excel: ["xl0"], fe_a: ["fe0", "fem0"], fe_b: ["feb0"] };
 function lessonBridgeCard(subjectKey, box) {
-  var key = LESSON_BRIDGES[subjectKey];
+  (LESSON_BRIDGES[subjectKey] || []).forEach(function (key) { lessonBridgeOne(key, box); });
+}
+function lessonBridgeOne(key, box) {
   var start = availableCourses().filter(function (c) { return c.lessons && c.lessons.some(function (s) { return s.key === key; }); })[0];
   if (!key || !start) return;
   var sub = Lesson.subjectDef(key);
