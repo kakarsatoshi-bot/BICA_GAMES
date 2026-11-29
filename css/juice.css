@@ -158,10 +158,12 @@ body:has(:is(#screen-battle, #screen-result).active) .jz-banner-body { font-size
   60%  { transform: translateY(0) scale(1.1, .9); opacity: 1; }
   100% { transform: none; }
 }
-#enemy-canvas.lunge { animation: enemyLunge .42s steps(7); }
+/* まちがえたとき：うしろに ためて → 手前へ とびかかる（技の エフェクトは js/backgrounds.js が 0.2秒から 出す） */
+#enemy-canvas.lunge { animation: enemyLunge .62s steps(5); }
 @keyframes enemyLunge {
-  30% { transform: translateY(24px) scale(1.35); }
-  60% { transform: translateY(24px) scale(1.35); }
+  28% { transform: translateY(-4px) scale(.92); }
+  45% { transform: translateY(20px) scale(1.3); }
+  72% { transform: translateY(20px) scale(1.3); }
 }
 #enemy-canvas.gone { opacity: 0; }
 #enemy-canvas.shiny { filter: drop-shadow(0 0 4px #fff7a0) drop-shadow(0 0 10px #ffd23b); }

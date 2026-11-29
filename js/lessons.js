@@ -600,6 +600,8 @@ var Lesson = (function () {
       var items = shuffleCopy(p.items);
       items.forEach(function (it, i) {
         var e = el("div", "ls-bin-item ls-target" + (it.text ? " is-text" : ""), it.pic || it.text, box);
+        /* ことばの カードは となりと かさならない はばで おりかえす */
+        if (it.text) e.style.maxWidth = (94 / items.length - 1.5) + "cqw";
         e.dataset.multi = "1";
         c.place(e, (i + 0.5) * 100 / items.length, 22);
         c.draggable(e, function (x, y) {

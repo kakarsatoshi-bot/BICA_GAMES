@@ -286,8 +286,19 @@ var FX_SHAPES = {
   ]
 };
 
-/* ---- 描画 ---- */
+/* ---- 描画 ----
+ * モンスターは 高解像度（js/monsters_hd.js、48×48）で 描く。大きさは むかしと 近くなるよう scale×12 ピクセルの 正方形。
+ * エフェクト・たからばこ（FX_SHAPES）は 下の 文字マップの まま。
+ * 上の MONSTER_SHAPES は、どの 形が あるかの 一覧として 残している（monsters_hd.js が 読めない ときの 予備にも なる）。 */
 function drawSprite(canvas, shapeKey, paletteKey, scale) {
+  if (MONSTER_SHAPES[shapeKey] && typeof MonsterHD !== "undefined") {
+    MonsterHD.draw(canvas, shapeKey, paletteKey, Math.round(scale * 12));
+    return;
+  }
+  if ((shapeKey === "chestClosed" || shapeKey === "chestOpen") && typeof PixelIcon !== "undefined") {
+    PixelIcon.chest(canvas, shapeKey === "chestOpen", Math.round(scale * 14));
+    return;
+  }
   var rows = MONSTER_SHAPES[shapeKey] || FX_SHAPES[shapeKey];
   var pal = PIXEL_PALETTES[paletteKey] || PIXEL_PALETTES.green;
   var w = rows[0].length, h = rows.length;
