@@ -3820,9 +3820,10 @@ function openQuestList(subjectKey) {
   show("screen-quests");
 }
 
-/* エクセルの とうの 入り口に「🔰 エクセルが はじめて？」の カードを出す（はじめての ぼうけんの Excel の へやへ）。
+/* 本番の クエスト一覧の 入り口に「🔰 はじめて？」の カードを出す（はじめての ぼうけんの へやへ）。
+ * エクセルの とう → エクセルの はじまりの へや、IPA 科目A・科目B → IPAの はじまりの へや。
  * その へやを ぜんぶ クリアしたら 出さない。はじめての ぼうけんを えらべない せってい（config.js）でも 出さない */
-var LESSON_BRIDGES = { excel: "xl0" };
+var LESSON_BRIDGES = { excel: "xl0", fe_a: "fe0", fe_b: "fe0" };
 function lessonBridgeCard(subjectKey, box) {
   var key = LESSON_BRIDGES[subjectKey];
   var start = availableCourses().filter(function (c) { return c.lessons && c.lessons.some(function (s) { return s.key === key; }); })[0];
