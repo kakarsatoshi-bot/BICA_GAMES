@@ -1,53 +1,22 @@
 /* =========================================================
  * STUDY QUEST アバター と ITの しょくぎょう
- * アバターは 16×20 のドット絵を、体 → 職業の服 → 目 → 髪 → かぶりもの の順に重ねて描く。
- * 文字マップ: B=りんかく S=はだ s=はだのかげ W=白 K=ひとみ H=髪 h=髪のかげ
- *             O=服 o=服のかげ A=服のアクセント P=ズボン X=くつ G/g=ヘッドホン L=メガネ .=透明
+ * アバターの 絵は js/avatar_sprites.js（約55×100ドット・約4.5頭身。3つの 型 × おんなのこ／おとこのこ）。
+ * えらべる もの：すがた・かみの いろ・はだの いろ。型と 上着の 色は しょくぎょうで 決まる。
  * ⚠️ AVATAR_PARTS と JOBS の key は、生徒のセーブに保存される。変えない・消さない（足すのはよい）。
  * ========================================================= */
 
-var AVATAR_W = 16, AVATAR_H = 20;
-
-var AVATAR_BODY = [
-  "................",
-  "................",
-  "................",
-  ".....BBBBBB.....",
-  "....BSSSSSSB....",
-  "...BSSSSSSSSB...",
-  "...BSSSSSSSSB...",
-  "...BSSSSSSSSB...",
-  "...BSSSSSSSSB...",
-  "...BsSSSSSSsB...",
-  "....BSSssSSB....",
-  ".....BBSSBB.....",
-  "....BSSSSSSB....",
-  "...BSSSSSSSSB...",
-  "..BSBSSSSSSBSB..",
-  "..BSBSSSSSSBSB..",
-  "..BBBSSSSSSBBB..",
-  "....BSSSSSSB....",
-  "....BSSBBSSB....",
-  "....XXX..XXX...."
-];
-
 /* えらべるパーツ（label は画面に出す名前） */
 var AVATAR_PARTS = {
+  gender: [
+    { key: "girl", label: "おんなのこ" },
+    { key: "boy", label: "おとこのこ" }
+  ],
   hair: [
-    { key: "short", label: "ショート", rows: {
-      2: ".....BBBBBB.....", 3: "....BHHHHHHB....", 4: "...BHHHHHHHHB...", 5: "...BHHhHHhHHB...", 6: "...BH......HB..." } },
-    { key: "long", label: "ロング", rows: {
-      2: ".....BBBBBB.....", 3: "....BHHHHHHB....", 4: "...BHHHHHHHHB...", 5: "..BHHHhHHhHHHB..", 6: "..BHH......HHB..",
-      7: "..BH........HB..", 8: "..BH........HB..", 9: "..BH........HB..", 10: "..BHB......BHB..", 11: "..BHB......BHB..", 12: "...B........B..." } },
-    { key: "spiky", label: "ツンツン", rows: {
-      0: "....B..B..B.....", 1: "...BHBBHBBHB....", 2: "...BHHHHHHHHB...", 3: "...BHHHHHHHHHB..", 4: "..BHHHHHHHHHHB..",
-      5: "...BHhHHhHHhB...", 6: "...BH......HB..." } },
-    { key: "pony", label: "ポニーテール", rows: {
-      2: ".....BBBBBB.....", 3: "....BHHHHHHBB...", 4: "...BHHHHHHHHHB..", 5: "...BHHhHHHHHBHB.", 6: "...BH......HBHB.",
-      7: "............BHB.", 8: "............BHB.", 9: ".............B.." } },
-    { key: "bun", label: "おだんご", rows: {
-      0: "......BBBB......", 1: ".....BHHHHB.....", 2: ".....BBBBBB.....", 3: "....BHHHHHHB....", 4: "...BHHHHHHHHB...",
-      5: "...BHhHHHHhHB...", 6: "...BH......HB..." } }
+    { key: "short", label: "ショート" },
+    { key: "long", label: "ロング" },
+    { key: "spiky", label: "ツンツン" },
+    { key: "pony", label: "ポニーテール" },
+    { key: "bun", label: "おだんご" }
   ],
   hairColor: [
     { key: "black", label: "くろ", colors: ["#34344a", "#1c1c2c"] },
@@ -66,53 +35,23 @@ var AVATAR_PARTS = {
     { key: "dark", label: "こい", colors: ["#8c5c3a", "#60391f"] }
   ],
   eyes: [
-    { key: "normal", label: "ぱっちり", rows: { 7: "...B.WK..WK.B..." } },
-    { key: "dot", label: "てんてん", rows: { 7: "...B..K..K..B..." } },
-    { key: "smile", label: "にっこり", rows: { 6: "...B.K.K.K.KB...", 7: "...B........B..." } },
-    { key: "glasses", label: "メガネ", rows: { 6: "....LLL..LLL....", 7: "....LWKLLWKL...." } }
+    { key: "normal", label: "ぱっちり" },
+    { key: "dot", label: "てんてん" },
+    { key: "smile", label: "にっこり" },
+    { key: "glasses", label: "メガネ" }
   ]
 };
+/* 画面で えらべる もの。かみがた（hair）・め（eyes）は 絵に 描きこまれて いるので 出さない（上の 一覧は セーブ・ランキングの ために 残す） */
 var AVATAR_PART_ORDER = [
-  ["hair", "かみがた"], ["hairColor", "かみの いろ"], ["skin", "はだの いろ"], ["eyes", "め"]
+  ["gender", "すがた"], ["hairColor", "かみの いろ"], ["skin", "はだの いろ"]
 ];
 
-/* 服とかぶりものの形（しょくぎょうで使い回す） */
-var OUTFIT_HOODIE = {
-      12: "....BOOAAOOB....", 13: "...BOOOAAOOOB...", 14: "..BOBOOOOOOBOB..", 15: "..BSBOOOOOOBSB..",
-      16: "..BBBoOOOOoBBB..", 17: "....BPPPPPPB....", 18: "....BPPBBPPB...."
-    };
-var OUTFIT_JACKET = {
-      12: "....BOOOOOOB....", 13: "...BOOOOOAOOB...", 14: "..BOBOOOOAAOBOB.", 15: "..BSBOOOOOOBSB..",
-      16: "..BBBoOOOOoBBB..", 17: "....BPPPPPPB....", 18: "....BPPBBPPB...."
-    };
-var OUTFIT_VEST = {
-      12: "....BAOOOOAB....", 13: "...BAAOOOOAAB...", 14: "..BOBAAOOAABOB..", 15: "..BSBAAOOAABSB..",
-      16: "..BBBAAOOAABBB..", 17: "....BPPPPPPB....", 18: "....BPPBBPPB...."
-    };
-var OUTFIT_COAT = {
-      12: "....BOOooOOB....", 13: "...BOOOooOAOB...", 14: "..BOBOOooOOBOB..", 15: "..BSBOOooOOBSB..",
-      16: "..BOBOOooOOBOB..", 17: "....BOOPPOOB....", 18: "....BPPBBPPB...."
-    };
-var OUTFIT_SUIT = {
-      12: "....BOOWWOOB....", 13: "...BOOOAAOOOB...", 14: "..BOBOOOAOOBOB..", 15: "..BSBOOOAOOBSB..",
-      16: "..BBBOOOOOOBBB..", 17: "....BPPPPPPB....", 18: "....BPPBBPPB...."
-    };
-var OUTFIT_CAPE = {
-      11: "...BAABSSBAAB...", 12: "..BOOBWWWWBOOB..", 13: "..BOOBWAAWBOOB..", 14: "..BOOBWWWWBOOB..",
-      15: "..BOOSWWWWSOOB..", 16: "..BOOBWWWWBOOB..", 17: "..BoOBPPPPBOoB..", 18: "..BBBBPBBPBBBB.."
-    };
-var OUTFIT_STRIPE = {
-      12: "....BOOOOOOB....", 13: "...BOAAAAAAOB...", 14: "..BOBOOOOOOBOB..", 15: "..BSBAAAAAABSB..",
-      16: "..BBBOOOOOOBBB..", 17: "....BPPPPPPB....", 18: "....BPPBBPPB...."
-    };
-var HEADGEAR_PHONES = {
-      1: ".....GGGGGG.....", 2: "....G......G....", 3: "...G........G...", 4: "...G........G...",
-      5: "..GGg......gGG..", 6: "..GGg......gGG..", 7: "..GG........GG.."
-    };
-var HEADGEAR_HEADSET = {
-      1: ".....GGGGGG.....", 2: "....G......G....", 3: "...G........G...", 4: "...G........G...",
-      5: "..GGg......gGG..", 6: "..GGg......gGG..", 7: "..GG........GG..", 8: "..G.............", 9: "..GGg..........."
-    };
+/* 服と かぶりものの 種類（絵は paintAvatar が 描く）。
+ * 服：hoodie（パーカー）/ jacket（上着）/ vest（ベスト）/ coat（長い 白衣）/ suit（スーツと ネクタイ）/ cape（マント）/ stripe（しまの シャツ）
+ * かぶりもの：phones（ヘッドホン）/ headset（マイクつき）/ beret（ベレー帽）/ cap（つばの ある 帽子）/ visor（目の バイザー）/ hood（フード）/ crown（おうかん） */
+var OUTFIT_HOODIE = "hoodie", OUTFIT_JACKET = "jacket", OUTFIT_VEST = "vest", OUTFIT_COAT = "coat",
+    OUTFIT_SUIT = "suit", OUTFIT_CAPE = "cape", OUTFIT_STRIPE = "stripe";
+var HEADGEAR_PHONES = "phones", HEADGEAR_HEADSET = "headset";
 
 /* ---------- ITの しょくぎょう ----------
  * 特ちょう（perks）は、ボスを倒すのに必要な正解の数を変えない（正解の数＝勉強の量を守る）。
@@ -127,7 +66,7 @@ var HEADGEAR_HEADSET = {
  *   bossXp      ボスに正解したときの EXP に上のせ
  * fields は、その しょくぎょうの「とくい分野」（IPA 基本情報の問題の field）。とくい分野の問題は EXP が ふえ、「しれん」でも出す。
  * mosSubjects は、MOS の とくいな科目（"excel" / "word"）。bestFor は「むいている ばしょ」（解説カードに出す）。
- * headColors は、かぶりもの（G・g）の色。無ければ ヘッドホンの色。 */
+ * headColors は、かぶりものの 色（[本体, アクセント]）。無ければ ヘッドホンの色。 */
 var JOBS = [
   /* ===== Lv 1 ===== */
   {
@@ -191,7 +130,7 @@ var JOBS = [
     key: "web", name: "Webデザイナー", level: 10,
     colors: ["#3ab8a8", "#24857a", "#f078a8", "#3a3a5a"],
     outfit: OUTFIT_STRIPE,
-    headgear: { 1: ".....GGGGGG.....", 2: "....GGGGGGGGG...", 3: "...GGgGGGGGGGG.." },
+    headgear: "beret",
     headColors: ["#d04a6a", "#a02a4a"],
     perks: { shiny: 2 },
     perkName: "いろの センス",
@@ -207,7 +146,7 @@ var JOBS = [
     key: "tester", name: "テストエンジニア", level: 10,
     colors: ["#f2f4f8", "#c8ccd8", "#4cb050", "#3a3a5a"],
     outfit: OUTFIT_VEST,
-    headgear: { 2: "....BBBBBBB.....", 3: "...BGGGGGGGB....", 4: "...BGGGGGGGGGG.." },
+    headgear: "cap",
     headColors: ["#4cb050", "#2c7c34"],
     perks: { gaugeOnMiss: 6 },
     perkName: "バグは たからもの",
@@ -295,7 +234,7 @@ var JOBS = [
     key: "ai", name: "AIエンジニア", level: 30,
     colors: ["#46466e", "#2e2e4c", "#4ae0e0", "#22223a"],
     outfit: OUTFIT_HOODIE,
-    headgear: { 6: "...B........B...", 7: "...BggggggggB..." },
+    headgear: "visor",
     headColors: ["#2a2a3a", "#4ae0e0"],
     perks: { specialMul: 0.15 },
     perkName: "がくしゅうの せいか",
@@ -341,10 +280,7 @@ var JOBS = [
     key: "whitehacker", name: "ホワイトハッカー", level: 50,
     colors: ["#e8ecf4", "#b0b8c8", "#141423", "#2a2a40"],
     outfit: OUTFIT_HOODIE,
-    headgear: {
-      2: "....GGGGGGGG....", 3: "...GGGGGGGGGG...", 4: "..GGG......GGG..", 5: "..GG........GG..",
-      6: "..GG........GG..", 7: "..GG........GG..", 8: "..gG........Gg..", 9: "...gG......Gg...", 10: "....gg....gg...."
-    },
+    headgear: "hood",
     headColors: ["#e8ecf4", "#b0b8c8"],
     perks: { crit: 0.04, heartGuard: 1 },
     perkName: "こうげきを しる まもり",
@@ -392,7 +328,7 @@ var JOBS = [
     key: "cto", name: "CTO", level: 80,
     colors: ["#c8ccd8", "#8c92a4", "#4ae0e0", "#2a2a40"],
     outfit: OUTFIT_CAPE,
-    headgear: { 0: "....g.g..g.g....", 1: "....gggggggg...." },
+    headgear: "crown",
     headColors: ["#f0c040", "#f0c040"],
     perks: { startGauge: 20, crit: 0.04, gaugeCombo: 8 },
     perkName: "ぎじゅつの かじとり",
@@ -417,7 +353,7 @@ function avatarPart(kind, key) {
 }
 /* はじめての人のアバター（ランダム） */
 function randomAvatar() {
-  var a = {};
+  var a = { hair: AVATAR_PARTS.hair[0].key, eyes: AVATAR_PARTS.eyes[0].key };   // 絵には 出ないが、セーブ・ランキングの 文字列の ために 入れて おく
   AVATAR_PART_ORDER.forEach(function (p) {
     var list = AVATAR_PARTS[p[0]];
     a[p[0]] = list[Math.floor(Math.random() * list.length)].key;
@@ -444,102 +380,233 @@ function avatarAltColor(hex) {
   return "#" + f(0) + f(8) + f(4);
 }
 
-/* アバターを 高解像度（32×40）で 描く（v3.9〜）。モンスター・背景の ドットの こまかさに 合わせる。
- * 16×20 の 絵（体・服・髪・かぶりもの・ぶきを 重ねた grid）は そのまま 使い、
- *   1. ななめの 線を なめらかに しながら 2倍に する（となりの 色を 見て 角を うめる）
- *   2. 太い 黒の りんかく（B）は、外がわを けずって 1ドットの 輪郭線に、内がわの 線は 細い かげの 線に する
- *   3. 左上から 光が 当たる ように、ふちに ひかりと かげを つける
- * 表示の 大きさは まえと 同じ（16×scale × 20×scale）。戦闘画面の アバターだけは CSS が 高さを 決める。 */
-var avatarBuf = null;
-function drawAvatarHD(canvas, grid, col, scale) {
-  var P = PixelArt, W = AVATAR_W, H = AVATAR_H, W2 = W * 2, H2 = H * 2, x, y, i;
-  if (!avatarBuf) avatarBuf = new P.Buf(W2, H2);
-  var b = avatarBuf;
-  b.clear();
-  function k(xx, yy) { return xx < 0 || yy < 0 || xx >= W || yy >= H ? "." : grid[yy][xx]; }
-  function isT(ch) { return !col[ch]; }
-  /* 1. 2倍（角を うめる） */
-  var big = new Array(W2 * H2);
-  for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
-    var E = k(x, y), U = k(x, y - 1), L = k(x - 1, y), R = k(x + 1, y), D = k(x, y + 1), e = [E, E, E, E];
-    if (U !== D && L !== R) { if (L === U) e[0] = L; if (U === R) e[1] = R; if (L === D) e[2] = L; if (D === R) e[3] = R; }
-    big[(2 * y) * W2 + 2 * x] = e[0]; big[(2 * y) * W2 + 2 * x + 1] = e[1];
-    big[(2 * y + 1) * W2 + 2 * x] = e[2]; big[(2 * y + 1) * W2 + 2 * x + 1] = e[3];
+/* ---------- アバターを 描く（v3.13〜：絵は js/avatar_sprites.js） ----------
+ * もとの 絵は 3つの 型 × おんなのこ／おとこのこ の 6体（約55×100ドット。tools/avatar/build.py が 画像から 作る）。
+ *   coder   … パーカー・首の ヘッドホン・ノートPC      （しょくぎょうの 服が hoodie）
+ *   creator … 色を 切りかえた 上着・帽子・タブレット    （jacket / vest / stripe）
+ *   hacker  … フードつきの ロングコート・ゴーグル・スマホ（coat / suit / cape）
+ * 絵を 1ドットずつ 直す ときは 管理用の 編集ページ tools/avatar/editor.html を 使う。
+ * 絵の 中の「髪・はだ・上着・アクセント」の 部分は 明るさの 段階で おぼえて あり、ここで えらんだ 色に ぬり直す：
+ *   髪 = かみの いろ、はだ = はだの いろ、上着 = しょくぎょうの 色（colors[0]。いろちがいは 色相を まわす）、アクセント = colors[2]。
+ *   もとの 絵の しょくぎょう（プログラマー・Webデザイナー・ホワイトハッカー）と、ちゃいろの 髪・ふつうの はだ は、もとの 色の まま 出す。
+ * ぶきを そうび して いる ときは、機器の 画面から のびた デジタルの 手が ぶきを にぎる（下の AVATAR_GRIP）。
+ * かみがた・め は 絵に 描きこまれて いるので えらべない（データは セーブの ために 残して ある）。 */
+var AVATAR_W = 106, AVATAR_H = 128;   // 1体を 置く わく（右と 上は、機器から のびた 手と ぶきの ために あけて ある）
+var AVATAR_STYLE = { hoodie: "coder", jacket: "creator", vest: "creator", stripe: "creator", coat: "hacker", suit: "hacker", cape: "hacker" };
+var AVATAR_NATIVE_JOB = { coder: "programmer", creator: "web", hacker: "whitehacker" };
+
+/* むかしの セーブ・ランキングには「すがた」が 無い。髪型から 決める（あとで 自分で 変えられる） */
+function avatarGender(avatar) {
+  if (avatar.gender === "girl" || avatar.gender === "boy") return avatar.gender;
+  return avatar.hair === "long" || avatar.hair === "pony" || avatar.hair === "bun" ? "girl" : "boy";
+}
+
+/* 色 target を、明るさの 比 t（1 = その 部分の 明るい ところ）で ぬる */
+function avatarShade(target, t) {
+  var r = parseInt(target.substr(1, 2), 16) / 255, g = parseInt(target.substr(3, 2), 16) / 255, b = parseInt(target.substr(5, 2), 16) / 255;
+  var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, h = 0, sat = 0;
+  if (d) {
+    sat = d / (1 - Math.abs(2 * l - 1));
+    h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
   }
-  /* 2. 色を 置く。りんかく（B）は 細く する */
-  var DARK = P.C(P.DARK);
-  for (y = 0; y < H2; y++) for (x = 0; x < W2; x++) {
-    var ch = big[y * W2 + x];
-    if (isT(ch)) continue;
-    if (ch !== "B") { b.px[y * W2 + x] = P.C(col[ch]); continue; }
-    var sx = x >> 1, sy = y >> 1, ix = x & 1, iy = y & 1;
-    var l = k(sx - 1, sy), r = k(sx + 1, sy), u = k(sx, sy - 1), d = k(sx, sy + 1);
-    if ((ix === 0 && isT(l)) || (ix === 1 && isT(r)) || (iy === 0 && isT(u)) || (iy === 1 && isT(d))) continue;   // 外がわは けずる
-    var cand = [ix ? r : l, iy ? d : u, ix ? l : r, iy ? u : d], f = null;
-    for (i = 0; i < 4; i++) if (!isT(cand[i]) && cand[i] !== "B" && cand[i] !== "K") { f = cand[i]; break; }
-    if (!f) { b.px[y * W2 + x] = DARK; continue; }
-    if (!(isT(l) || isT(r) || isT(u) || isT(d))) {
-      var vert = u === "B" || d === "B", horz = l === "B" || r === "B";
-      if ((vert && horz) || (vert && ix === 0) || (horz && iy === 0) || (!vert && !horz && ix === 0 && iy === 0)) {
-        b.px[y * W2 + x] = P.mix(col[f], DARK, 0.6); continue;
+  var l2 = t <= 1 ? l * t : l + (1 - l) * Math.min(1, (t - 1) * 0.9);
+  var s2 = sat * (t < 1 ? 0.92 + 0.08 * t : Math.max(0.5, 1 - (t - 1) * 0.5));
+  if (t < 0.75) h = h + (250 - h) * 0.08;                 // かげは 少し 青むらさきへ（モンスター・背景と 同じ くせ）
+  l2 = Math.max(0.03, Math.min(0.97, l2));
+  var c = (1 - Math.abs(2 * l2 - 1)) * s2, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l2 - c / 2, q = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return [Math.round((q[0] + m) * 255), Math.round((q[1] + m) * 255), Math.round((q[2] + m) * 255)];
+}
+
+/* 型・すがた・色から、ぬり直した 1体の キャンバス（もとの 大きさ）を 作る。同じ 組み合わせは 使い回す */
+var avatarCache = {}, avatarCacheCount = 0;
+function avatarSprite(name, colors) {
+  var key = name + "|" + colors.h + "|" + colors.s + "|" + colors.o + "|" + colors.a;
+  if (avatarCache[key]) return avatarCache[key];
+  var sp = AVATAR_SPRITES[name], pal = sp.fixed.map(function (hex) { return [parseInt(hex.substr(1, 2), 16), parseInt(hex.substr(3, 2), 16), parseInt(hex.substr(5, 2), 16)]; });
+  "hsoa".split("").forEach(function (rl) {
+    if (!sp.roles[rl]) return;
+    var target = colors[rl] || sp.native[rl];
+    sp.roles[rl].forEach(function (t) { pal.push(avatarShade(target, t)); });
+  });
+  var cv = document.createElement("canvas");
+  cv.width = sp.w; cv.height = sp.h;
+  var ctx = cv.getContext("2d"), im = ctx.createImageData(sp.w, sp.h), d = im.data;
+  for (var y = 0; y < sp.h; y++) {
+    var row = sp.rows[y];
+    for (var x = 0; x < row.length; x++) {
+      var ch = row.charAt(x);
+      if (ch === " ") continue;
+      var c = pal[AVATAR_SPRITE_CHARS.indexOf(ch)], j = (y * sp.w + x) * 4;
+      d[j] = c[0]; d[j + 1] = c[1]; d[j + 2] = c[2]; d[j + 3] = 255;
+    }
+  }
+  ctx.putImageData(im, 0, 0);
+  if (++avatarCacheCount > 60) { avatarCache = {}; avatarCacheCount = 1; }
+  return (avatarCache[key] = cv);
+}
+
+/* しょくぎょう・えらんだ 色から、ぬる 色を 決める（もとの 絵の 色を 使う ところは null） */
+function avatarColors(avatar, job, alt, style) {
+  var hairDef = avatarPart("hairColor", avatar.hairColor), skinDef = avatarPart("skin", avatar.skin);
+  var native = AVATAR_NATIVE_JOB[style] === job.key && !alt;
+  return {
+    h: hairDef.key === "brown" ? null : hairDef.colors[0],
+    s: skinDef.key === "medium" ? null : skinDef.colors[0],
+    o: native ? null : (alt ? avatarAltColor(job.colors[0]) : job.colors[0]),
+    a: native ? null : (alt ? avatarAltColor(job.colors[2]) : job.colors[2])
+  };
+}
+
+var avatarWeaponBuf = null;
+/* ---------- 機器から のびる デジタルの 手 ----------
+ * AVATAR_GRIP：ぶきの 形ごとの「にぎる ところ」。そうびアイコン（24×24）の 中の 位置 [x, y]。
+ *   hand … "fist"（にぎる）／"pinch"（つまむ）。 second … 2本目の 手が にぎる 位置（弓の 弦）。 shift … 手の 位置を ずらす [x, y]。
+ *   rot … アイコンを 左へ 90度 回す（at は 回した あとの 位置）。 bow … 弓：アイコンの 弦と 矢を 消して、引いた 弦と 長い 矢を 描く。 */
+var AVATAR_GRIP = {
+  knife: { at: [6, 18] }, sword: { at: [4, 19] }, spear: { at: [6, 17] }, whip: { at: [5, 18] }, staff: { at: [6, 17] }, axe: { at: [6, 17] },
+  boomerang: { at: [9, 16], rot: 1, shift: [3, -1] },                 // ▷ の 向きに 回して、下の うでを にぎる
+  bow: { at: [18, 12], second: [1, 12], shift: [32, -3], bow: 1 }      // 弦を 2本目の 手まで 引いて（＜ の 形）、矢を つがえる
+};
+var AVATAR_HAND = {
+  fist: { cx: 5, cy: 5, rows: [
+    "...ddddd...",
+    "..dllllmd..",
+    ".dlmmmmmmd.",
+    "ddddddddlmd",
+    "dlmmmmmdmmd",
+    "ddddddddmmd",
+    "dlmmmmmdmmd",
+    "ddddddddmd.",
+    ".dmmmmmmd..",
+    "..dddddd..." ] },
+  pinch: { cx: 4, cy: 1, rows: [
+    ".dd...dd.",
+    "dlmd.dlmd",
+    "dlmd.dlmd",
+    "dlmdddmmd",
+    "dlmmmmmmd",
+    "dmmmmmmmd",
+    ".dmmmmmd.",
+    "..ddddd.." ] }
+};
+function avatarHands(ctx, F, sp, ox, oy, weapon, t) {
+  var grip = AVATAR_GRIP[weapon.shape] || { at: [5, 18] }, hand = AVATAR_HAND[grip.hand || "fist"], sh = grip.shift || [0, 0];
+  var gc = sp.glow ? sp.glow[3] : "#8fe9ff";
+  var dk = PixelArt.css(PixelArt.mix(gc, "#0b2a3a", 0.6)), md = PixelArt.css(PixelArt.mix(gc, "#0b2a3a", 0.22)), lt = PixelArt.css(PixelArt.mix(gc, "#ffffff", 0.6));
+  var fl = t !== undefined ? Math.round(Math.sin(t * 1.6) * 1.2) : 0;
+  var dx0 = ox + sp.dev[0], dy0 = oy + sp.dev[1], hx = dx0 + 10 + sh[0], hy = dy0 - 22 + sh[1] + fl;      // hx, hy：ぶきを にぎる 点
+  var wx = hx - grip.at[0] * 2, wy = hy - grip.at[1] * 2;                                                  // ぶき（2倍）の 左上
+  var hands = [[hx, hy]];
+  if (grip.second) hands.push([wx + grip.second[0] * 2, wy + grip.second[1] * 2]);
+  if (!avatarWeaponBuf) avatarWeaponBuf = new PixelArt.Buf(24, 24);
+  avatarWeaponBuf.clear(); PixelIcon.ITEMS[weapon.shape](avatarWeaponBuf, weapon.colors);
+  if (grip.bow) {                                             // まっすぐな 弦（x 7〜8）と 短い 矢（y 11〜13）を 消す
+    for (var by = 0; by < 24; by++) for (var bx = 0; bx < 24; bx++)
+      if ((bx >= 7 && bx <= 8 && by >= 5 && by <= 19) || (by >= 11 && by <= 13 && bx <= 16)) avatarWeaponBuf.px[by * 24 + bx] = null;
+  }
+  avatarWeaponBuf.outline();
+  ctx.save(); ctx.scale(F, F);
+  hands.forEach(function (h) {
+    PixelArt.glow(ctx, h[0], h[1], 12, gc, 0.18);
+    /* うで：画面から のびる 光の 帯（根もとは 細かい つぶ、手に 近いほど 太く はっきり）。走査線の しま */
+    var ex = h[0], ey = h[1] + hand.rows.length - hand.cy - 1, n = Math.max(8, Math.round(Math.abs(ey - dy0) + Math.abs(ex - dx0) * 0.6));
+    for (var q = 0; q <= n; q++) {
+      var u = q / n, ax = Math.round(dx0 + (ex - dx0) * (u * u * 0.5 + u * 0.5) + Math.sin(u * 3.14) * 1.5), ay = Math.round(dy0 + (ey - dy0) * u), wd = u < 0.2 ? 2 : u < 0.55 ? 3 : 4;
+      for (var e = -wd + 1; e < wd; e++) {
+        if (u < 0.4 && PixelArt.bay(ax + e, ay) > 0.4 + u) continue;
+        ctx.globalAlpha = (ay & 1) ? 0.92 : 0.62;
+        ctx.fillStyle = Math.abs(e) === wd - 1 ? dk : e < 0 ? lt : md;
+        ctx.fillRect(ax + e, ay, 1, 1);
       }
     }
-    b.px[y * W2 + x] = P.C(col[f]);
+  });
+  ctx.globalAlpha = 1; ctx.restore();
+  if (grip.rot) {
+    ctx.save(); ctx.translate(wx * F, (wy + 48) * F); ctx.rotate(-Math.PI / 2);
+    ctx.drawImage(avatarWeaponBuf.render(), 0, 0, 24, 24, 0, 0, 48 * F, 48 * F);
+    ctx.restore();
+  } else ctx.drawImage(avatarWeaponBuf.render(), 0, 0, 24, 24, wx * F, wy * F, 48 * F, 48 * F);
+  ctx.save(); ctx.scale(F, F);
+  if (grip.bow) {
+    var nx = hands[1][0], ny = hands[1][1], tipX = wx + 46, k2, n2;
+    /* 弦：弓の 上の 先 → 引く 手 → 下の 先 */
+    [[wx + 16, wy + 8], [wx + 16, wy + 40]].forEach(function (e) {
+      n2 = Math.max(Math.abs(e[0] - nx), Math.abs(e[1] - ny));
+      for (k2 = 0; k2 <= n2; k2++) {
+        var lx = Math.round(nx + (e[0] - nx) * k2 / n2), ly = Math.round(ny + (e[1] - ny) * k2 / n2);
+        ctx.fillStyle = PixelArt.DARK; ctx.fillRect(lx - 1, ly, 3, 1);
+        ctx.fillStyle = "#ece8f4"; ctx.fillRect(lx, ly, 1, 1);
+      }
+    });
+    /* 矢：引く 手から 弓の むこうへ。羽・軸・やじり */
+    ctx.fillStyle = PixelArt.DARK; ctx.fillRect(nx - 5, ny - 2, tipX - nx + 5, 4); ctx.fillRect(tipX - 5, ny - 4, 5, 8); ctx.fillRect(tipX, ny - 2, 3, 4);
+    ctx.fillStyle = "#9a6a3a"; ctx.fillRect(nx - 4, ny - 1, tipX - nx - 1, 2);
+    ctx.fillStyle = "#c79a5e"; ctx.fillRect(nx - 4, ny - 1, tipX - nx - 1, 1);
+    ctx.fillStyle = "#d94f4f"; ctx.fillRect(nx - 4, ny - 1, 4, 2);
+    ctx.fillStyle = "#dfe6f2"; ctx.fillRect(tipX - 4, ny - 3, 2, 6); ctx.fillRect(tipX - 2, ny - 2, 2, 4); ctx.fillRect(tipX, ny - 1, 2, 2);
+    ctx.fillStyle = "#9aa6bd"; ctx.fillRect(tipX - 4, ny, 2, 3); ctx.fillRect(tipX - 2, ny, 2, 2);
   }
-  /* 3. ふちの ひかりと かげ */
-  var mask = b.px.map(function (c) { return !!c; });
-  function m(xx, yy) { return xx >= 0 && yy >= 0 && xx < W2 && yy < H2 && mask[yy * W2 + xx]; }
-  for (y = 0; y < H2; y++) for (x = 0; x < W2; x++) {
-    var c = b.px[y * W2 + x];
-    if (!c || c === DARK || (c[0] + c[1] + c[2] < 110)) continue;
-    if (!m(x - 1, y) || !m(x, y - 1)) b.px[y * W2 + x] = P.mix(c, "#fff3c4", 0.3);
-    else if (!m(x + 1, y) || !m(x, y + 1)) b.px[y * W2 + x] = P.mix(c, "#1b1238", 0.32);
-  }
-  b.outline();
-  var src = b.render(), dpr = window.devicePixelRatio || 1, F = Math.max(1, Math.ceil(W * scale * dpr / W2));
-  canvas.width = W2 * F; canvas.height = H2 * F;
-  if (canvas.id !== "battle-avatar") { canvas.style.width = W * scale + "px"; canvas.style.height = H * scale + "px"; }
-  canvas.style.imageRendering = "auto";
+  hands.forEach(function (h) {
+    for (var fy = 0; fy < hand.rows.length; fy++) for (var fx = 0; fx < hand.rows[fy].length; fx++) {
+      var ch = hand.rows[fy].charAt(fx);
+      if (ch === ".") continue;
+      ctx.globalAlpha = ch === "d" ? 0.96 : ((h[1] + fy) & 1 ? 0.94 : 0.74);
+      ctx.fillStyle = ch === "d" ? dk : ch === "l" ? lt : md;
+      ctx.fillRect(h[0] - hand.cx + fx, h[1] - hand.cy + fy, 1, 1);
+    }
+  });
+  ctx.globalAlpha = 1; ctx.restore();
+}
+/* アバターを canvas に 描く（avatar: {gender, hairColor, skin, …}、jobKey: しょくぎょう、alt: いろちがいの服、
+ * weapon: そうびの ぶき、t: 秒（呼吸で 上半身が 1ドット 上下する。省くと 止まった 絵））。
+ * 表示の 高さは scale で 決まる（2以下：64、3：96、5以下：128、それより 大きい：256 ピクセル。人の 背たけは その 約8割）。戦闘画面だけは CSS が 決める。 */
+function drawAvatar(canvas, avatar, jobKey, scale, alt, weapon, t) {
+  avatar = avatar || {};
+  var job = jobDef(jobKey), style = AVATAR_STYLE[job.outfit] || "coder";
+  var name = style + "_" + avatarGender(avatar), sp = AVATAR_SPRITES[name];
+  var spr = avatarSprite(name, avatarColors(avatar, job, alt, style));
+  var hgt = AVATAR_H * (scale <= 2 ? 0.5 : scale <= 3 ? 0.75 : scale <= 5 ? 1 : 2), wid = hgt * AVATAR_W / AVATAR_H;
+  var dpr = window.devicePixelRatio || 1, F = Math.max(1, Math.ceil(hgt * dpr / AVATAR_H));
+  if (canvas.width !== AVATAR_W * F || canvas.height !== AVATAR_H * F) { canvas.width = AVATAR_W * F; canvas.height = AVATAR_H * F; }
+  if (canvas.id !== "battle-avatar") { canvas.style.width = wid + "px"; canvas.style.height = hgt + "px"; }
+  canvas.style.imageRendering = F * AVATAR_H === Math.round(hgt * dpr) ? "pixelated" : "auto";
   var ctx = canvas.getContext("2d");
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+  var ox = weapon ? 3 : Math.round((AVATAR_W - sp.w) / 2), oy = AVATAR_H - sp.h - 1;
+  var bob = t !== undefined && Math.sin(t * 2.2) > 0.2 ? 1 : 0, waist = Math.round(sp.h * 0.58);
+  ctx.drawImage(spr, 0, 0, sp.w, waist, ox * F, (oy + bob) * F, sp.w * F, waist * F);
+  ctx.drawImage(spr, 0, waist, sp.w, sp.h - waist, ox * F, (oy + waist) * F, sp.w * F, (sp.h - waist) * F);
+  /* 機器の 画面の 光（半透明で 重ねる。動く 画面では ゆっくり 明滅） */
+  if (sp.glow) {
+    ctx.save(); ctx.scale(F, F);
+    PixelArt.glow(ctx, ox + sp.glow[0], oy + bob + sp.glow[1], sp.glow[2], sp.glow[3], 0.2 + (t !== undefined ? 0.05 * Math.sin(t * 1.3) : 0));
+    ctx.restore();
+  }
+  if (weapon && typeof PixelIcon !== "undefined" && PixelIcon.ITEMS[weapon.shape]) avatarHands(ctx, F, sp, ox, oy + bob, weapon, t);
+  /* 動かす キャンバス（戦闘・アバターの 画面・メニュー）は、描いた 内容を おぼえて おいて 下の ループが 描きなおす */
+  if (AVATAR_LIVE[canvas.id]) { canvas._avatar = [avatar, jobKey, scale, alt, weapon]; avatarLoop(); }
 }
 
-/* アバターを canvas に描く（avatar: {hair, hairColor, skin, eyes}、jobKey: しょくぎょう、alt: いろちがいの服、
- * weapon: 手に持たせる ぶき（js/items.js の そうび。無ければ 持たない）） */
-function drawAvatar(canvas, avatar, jobKey, scale, alt, weapon) {
-  avatar = avatar || {};
-  var job = jobDef(jobKey);
-  var grid = AVATAR_BODY.map(function (r) { return r.split(""); });
-  function over(rows) {
-    Object.keys(rows || {}).forEach(function (y) {
-      rows[y].split("").forEach(function (ch, x) { if (ch !== ".") grid[y][x] = ch; });
+/* ---------- 動かす（呼吸）。1秒に 4コマ。「ひかえめ」設定では 動かさない ---------- */
+var AVATAR_LIVE = { "battle-avatar": 1, "avatar-preview": 1, "menu-avatar-img": 1 };
+var avatarLoopOn = false, avatarLast = 0;
+function avatarLoop() {
+  if (avatarLoopOn) return;
+  avatarLoopOn = true;
+  (function tick() {
+    requestAnimationFrame(tick);
+    var now = (window.performance && performance.now ? performance.now() : Date.now()) / 1000;
+    if (now - avatarLast < 0.25 || document.hidden) return;
+    avatarLast = now;
+    if (typeof Juice !== "undefined" && Juice.isLow && Juice.isLow()) return;
+    Object.keys(AVATAR_LIVE).forEach(function (id) {
+      var cv = document.getElementById(id), a = cv && cv._avatar;
+      if (!a || !cv.offsetParent) return;
+      var keep = cv._avatar;
+      drawAvatar(cv, a[0], a[1], a[2], a[3], a[4], now + (id === "menu-avatar-img" ? 1.7 : 0));
+      cv._avatar = keep;
     });
-  }
-  over(job.outfit);
-  /* 目の行は、顔の内側の「.」を はだに もどす（ほかの目の形の点が残らないように） */
-  var eyes = avatarPart("eyes", avatar.eyes).rows;
-  Object.keys(eyes).forEach(function (y) {
-    eyes[y].split("").forEach(function (ch, x) { if (x >= 4 && x <= 11) grid[y][x] = ch === "." ? "S" : ch; });
-  });
-  over(avatarPart("hair", avatar.hair).rows);
-  over(job.headgear);
-  /* ぶきは 右手（12〜15列）に重ねる。文字は「w1」などにして、下の色の表で ぶきの色にする */
-  var held = weapon && typeof ITEM_HELD !== "undefined" ? ITEM_HELD[weapon.shape] : null;
-  if (held) {
-    Object.keys(held).forEach(function (y) {
-      held[y].split("").forEach(function (ch, i) { if (ch !== ".") grid[y][12 + i] = "w" + ch; });
-    });
-  }
-  var skin = avatarPart("skin", avatar.skin).colors;
-  var hair = avatarPart("hairColor", avatar.hairColor).colors;
-  var col = {
-    B: SPRITE_BLACK, S: skin[0], s: skin[1], W: SPRITE_WHITE, K: SPRITE_BLACK, H: hair[0], h: hair[1],
-    O: alt ? avatarAltColor(job.colors[0]) : job.colors[0], o: alt ? avatarAltColor(job.colors[1]) : job.colors[1],
-    A: alt ? avatarAltColor(job.colors[2]) : job.colors[2], P: job.colors[3], X: "#4a3020",
-    G: job.headColors ? job.headColors[0] : "#2a2a3a", g: job.headColors ? job.headColors[1] : "#e05252", L: "#7ab0f0"
-  };
-  if (held) { col.w1 = weapon.colors[0]; col.w2 = weapon.colors[1]; col.w3 = weapon.colors[2]; }
-  drawAvatarHD(canvas, grid, col, scale);
+  })();
 }
