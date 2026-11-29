@@ -31,29 +31,24 @@
 
 .lesson-dots { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
 
-/* いまの番の帯（2だん）：1だん目 ＝ この しょうの めあて、2だん目 ＝ いま なにを する ときか。
- * 色：👀 おてほん（あお）／✋ きみの ばん（きいろ・ひかる）／❓ クイズ（ピンク）／⭕ できた（みどり）。
- * あんない（.is-gate）の ときは 大きく出して、まず ここを 読んでもらう */
+/* ---------- 絵の下の まとめ（いま なにを する ときか ＋ おぼえること） ----------
+ * 色：👀 おてほん（あお）／✋ きみの ばん（きいろ・ひかる）／❓ クイズ（ピンク）／⭕ できた（みどり） */
+.lesson-info { margin: 8px 0 6px; border: 3px solid #4a4a7a; border-radius: 8px; overflow: hidden; background: var(--winbg); }
 .lesson-mode {
-  display: flex; align-items: center; justify-content: center; gap: 12px;
-  margin: 0 0 6px; padding: 4px 14px; border-radius: 8px;
-  font-size: 18px; line-height: 1.4; border: 3px solid;
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; column-gap: 10px;
+  padding: 3px 12px; font-size: 16px; line-height: 1.4;
 }
-.ls-mode-icon { font-size: 24px; flex-shrink: 0; }
-.ls-mode-lines { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
-.ls-mode-goal { font-size: 14px; color: #f0f0ff; opacity: .9; }
-.ls-mode-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
-.ls-mode-main { font-size: 19px; letter-spacing: 1px; }
+.ls-mode-icon { font-size: 20px; }
+.ls-mode-main { font-size: 18px; letter-spacing: 1px; }
 .ls-mode-sub { font-size: 14px; opacity: .9; }
-.lesson-mode.is-gate { padding: 10px 18px; animation: lsBandIn .4s ease-out; }
-.lesson-mode.is-gate .ls-mode-icon { font-size: 32px; }
-.lesson-mode.is-gate .ls-mode-goal { font-size: 17px; }
-.lesson-mode.is-gate .ls-mode-main { font-size: 23px; }
-@keyframes lsBandIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-.ls-mode-see { border-color: var(--accent); background: #0e2a3e; color: #bff4ff; }
-.ls-mode-do { border-color: var(--key); background: #3a2e05; color: var(--key); animation: lsModeDo 1s ease-in-out infinite; }
-.ls-mode-quiz { border-color: #ff8fd0; background: #3a1230; color: #ffc4e8; }
-.ls-mode-ok, .ls-mode-clear { border-color: var(--ok); background: #0d3a1e; color: var(--ok); }
+.ls-info-see { border-color: var(--accent); }
+.ls-info-see .lesson-mode { background: #0e2a3e; color: #bff4ff; }
+.ls-info-do { border-color: var(--key); animation: lsModeDo 1s ease-in-out infinite; }
+.ls-info-do .lesson-mode { background: #3a2e05; color: var(--key); }
+.ls-info-quiz { border-color: #ff8fd0; }
+.ls-info-quiz .lesson-mode { background: #3a1230; color: #ffc4e8; }
+.ls-info-ok, .ls-info-clear { border-color: var(--ok); }
+.ls-info-ok .lesson-mode, .ls-info-clear .lesson-mode { background: #0d3a1e; color: var(--ok); }
 @keyframes lsModeDo { 50% { box-shadow: 0 0 0 4px rgba(255, 210, 59, .35); } }
 .ls-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #6a6a9a; background: transparent; display: inline-block; }
 .ls-dot-see { border-color: var(--accent); }
@@ -83,50 +78,60 @@
   -webkit-font-smoothing: antialiased;
 }
 .lesson-stage.ls-kind-see { border-color: var(--accent); cursor: default; }
-.lesson-stage.ls-kind-see > *:not(.ls-gate) { pointer-events: none; }   /* おてほんは 見るだけ（さわっても なにも おきない） */
+.lesson-stage.ls-kind-see > * { pointer-events: none; }   /* おてほんは 見るだけ（さわっても なにも おきない） */
 .lesson-stage.ls-kind-do { border-color: var(--key); animation: lsStageDo 1.2s ease-in-out infinite; }
 .lesson-stage.ls-kind-do.ls-done { border-color: var(--ok); animation: none; }
 .lesson-stage.ls-kind-quiz { border-color: #ff8fd0; }
 @keyframes lsStageDo { 50% { box-shadow: 0 0 0 3px var(--winbg), 0 0 0 8px rgba(255, 210, 59, .55); } }
 
-/* あんない（はじめる まえ）：ぶたいを くらく ぼかして、まんなかに「はじめる」ボタン */
-.lesson-stage.ls-gated > *:not(.ls-gate) { filter: blur(3px) brightness(.4) saturate(.6); }
-.lesson-stage > * { transition: filter .35s; }
-.ls-gate {
-  position: absolute; inset: 0; z-index: 12;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4cqw;
-  background: rgba(5, 5, 26, .2); border: 0; color: var(--accent);
-  font-family: inherit; cursor: pointer;
+.lesson-choices.is-gated { pointer-events: none; }
+
+/* ---------- あんない（ステップの はじめ）：画面ぜんたいを くらく ぼかして、まんなかに カード ---------- */
+.lesson-gate {
+  position: fixed; inset: 0; z-index: 80;
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: rgba(3, 3, 16, .82);
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+  cursor: pointer; animation: lsGateBg .3s ease-out;
 }
-.ls-kind-do .ls-gate { color: var(--key); }
-.ls-kind-quiz .ls-gate { color: #ff8fd0; }
-.ls-gate-icon { font-size: 11cqw; line-height: 1; animation: lsGateIcon 1.4s ease-in-out infinite; }
-.ls-gate-label {
-  font-size: 4.6cqw; line-height: 1.3; padding: 1cqw 5cqw;
-  border: .6cqw solid currentColor; border-radius: 1.6cqw; background: rgba(0, 0, 0, .6);
+@keyframes lsGateBg { from { opacity: 0; } to { opacity: 1; } }
+.ls-gate-card {
+  width: min(560px, 100%);
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 22px 22px 20px; text-align: center;
+  background: var(--winbg); border: 4px solid var(--accent); border-radius: 12px;
+  box-shadow: 0 0 0 3px var(--winbg), 0 0 0 6px rgba(110, 231, 255, .35), 0 12px 40px rgba(0, 0, 0, .6);
+  color: var(--accent);
+  animation: lsGateCard .35s cubic-bezier(.2, 1.4, .4, 1);
+}
+.ls-gate-do .ls-gate-card { border-color: var(--key); color: var(--key); box-shadow: 0 0 0 3px var(--winbg), 0 0 0 6px rgba(255, 210, 59, .35), 0 12px 40px rgba(0, 0, 0, .6); }
+.ls-gate-quiz .ls-gate-card { border-color: #ff8fd0; color: #ff8fd0; box-shadow: 0 0 0 3px var(--winbg), 0 0 0 6px rgba(255, 143, 208, .35), 0 12px 40px rgba(0, 0, 0, .6); }
+@keyframes lsGateCard { from { transform: scale(.85) translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ls-gate-icon { font-size: 52px; line-height: 1; animation: lsGateIcon 1.4s ease-in-out infinite; }
+@keyframes lsGateIcon { 50% { transform: translateY(-5px); } }
+.ls-gate-goal { font-size: 17px; color: #f0f0ff; }
+.ls-gate-intro { font-size: 26px; line-height: 1.4; letter-spacing: 1px; }
+.ls-gate-topic {
+  width: 100%; margin-top: 4px; padding: 10px 12px;
+  border: 2px dashed currentColor; border-radius: 8px;
+  font-size: 19px; line-height: 1.5; color: var(--white);
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.ls-gate-btn {
+  width: auto; min-width: 240px; margin: 6px 0 0; padding: 10px 28px;
+  font-size: 22px; border-color: currentColor; color: inherit; text-align: center;
   animation: lsGateBtn 1.4s ease-in-out infinite;
 }
-.ls-gate:hover .ls-gate-label, .ls-gate:focus-visible .ls-gate-label { background: rgba(255, 255, 255, .12); }
-.ls-gate:focus-visible { outline: none; }
-.ls-gate:focus-visible .ls-gate-label { outline: .5cqw solid #fff; outline-offset: .6cqw; }
-@keyframes lsGateIcon { 50% { transform: translateY(-.8cqw); } }
-@keyframes lsGateBtn { 50% { box-shadow: 0 0 0 1cqw rgba(255, 255, 255, .12); } }
-.lesson-choices.is-gated { opacity: .3; filter: blur(1px); pointer-events: none; }
+@keyframes lsGateBtn { 50% { box-shadow: 0 0 0 6px rgba(255, 255, 255, .14); } }
 .lesson-stage.ls-shake { animation: lsShake .35s; }
 @keyframes lsShake { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
 
 /* ---------- ひとこと・ボタン ---------- */
 .lesson-cap {
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  min-height: 48px; margin: 8px 0 6px; padding: 6px 12px;
-  background: var(--winbg); border: 3px solid #4a4a7a; border-radius: 8px;
-  font-size: 19px; line-height: 1.45; text-align: center; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  min-height: 46px; padding: 6px 12px;
+  font-size: 20px; line-height: 1.45; text-align: center; cursor: pointer;
 }
-.ls-kind { font-size: 24px; flex-shrink: 0; }
-.ls-cap-see { border-color: var(--accent); }
-.ls-cap-do { border-color: var(--key); background: #1e1904; }
-.ls-cap-quiz { border-color: #ff8fd0; }
-.ls-cap-clear { border-color: var(--ok); }
 .ls-cap-text { word-break: keep-all; overflow-wrap: anywhere; }
 
 .lesson-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 0 0 6px; }
@@ -496,15 +501,16 @@
 
 /* ひくい画面（ノートPC で 拡大している など）：まわりを つめて、ぶたいを 大きく */
 @media (max-height: 760px) {
-  .lesson-mode { font-size: 15px; padding: 2px 10px; margin-bottom: 4px; }
-  .ls-mode-main { font-size: 16px; }
-  .ls-mode-goal { font-size: 12px; }
-  .ls-mode-icon { font-size: 18px; }
-  .lesson-mode.is-gate { padding: 6px 14px; }
-  .lesson-mode.is-gate .ls-mode-icon { font-size: 26px; }
-  .lesson-mode.is-gate .ls-mode-goal { font-size: 14px; }
-  .lesson-mode.is-gate .ls-mode-main { font-size: 19px; }
-  .lesson-cap { min-height: 40px; font-size: 16px; margin: 6px 0 4px; padding: 4px 10px; }
+  .lesson-info { margin: 6px 0 4px; }
+  .lesson-mode { font-size: 14px; padding: 1px 10px; }
+  .ls-mode-main { font-size: 15px; }
+  .ls-mode-icon { font-size: 16px; }
+  .lesson-cap { min-height: 36px; font-size: 17px; padding: 3px 10px; }
+  .ls-gate-card { gap: 6px; padding: 14px 16px; }
+  .ls-gate-icon { font-size: 40px; }
+  .ls-gate-intro { font-size: 22px; }
+  .ls-gate-topic { font-size: 17px; padding: 6px 10px; }
+  .ls-gate-btn { font-size: 19px; padding: 6px 20px; }
   .lesson-nav .btn { font-size: 20px; padding: 2px 0; }
   .ls-choice { min-height: 64px; padding: 4px; }
   .ls-choice-pic { font-size: 34px; }
@@ -512,7 +518,8 @@
 }
 @media (max-width: 480px) {
   .ls-mode-sub { font-size: 13px; }
-  .lesson-cap { font-size: 16px; }
+  .lesson-cap { font-size: 17px; }
+  .ls-gate-intro { font-size: 21px; }
   .ls-choice { min-height: 84px; }
   .ls-choice-pic { font-size: 38px; }
   .ls-choice-text { font-size: 28px; }
