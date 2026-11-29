@@ -1492,3 +1492,6 @@ tr.vx-jump td, tr.vx-jump th { border-top: 3px double #888 !important; }
 .vu-menu-sep { border-top: 1px solid #ddd; margin: 2px 0; }
 .vu-dim { color: #aaa; }
 @media (max-width: 600px) { .vu { font-size: 11px; } .vu-label { font-size: 10px; } .vu-big .vu-icon { font-size: 18px; } }
+.vu .vis-note, .vx-outer > .vis-note { color: #333; padding: 2px 6px; }
+.vis-panel > .vx-outer > .vis-note { color: #cfd6e4; }
+.vd-li { white-space: pre-wrap; }
