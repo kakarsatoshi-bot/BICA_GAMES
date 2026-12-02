@@ -16,7 +16,8 @@ const ctx={PropertiesService:{getScriptProperties:()=>({getProperty:()=> 'K'})},
 const lockState={held:false,waits:0,releases:0};
 vm.createContext(ctx);vm.runInContext(fs.readFileSync(require('path').join(__dirname,'..','gas','mos_quest_backend.gs'),'utf8'),ctx);
 const post=o=>ctx.doPost({postData:{contents:JSON.stringify(Object.assign({apiKey:'K'},o))}});
-const P=(id,name,xp,key)=>({action:'sync',player:Object.assign({id,name,klass:'1A',level:1,xp,rank:'x',stars:0,questsCleared:0,answered:0,correct:0,accuracy:0,bossWins:0,finalClear:0,examExcel:0,examWord:0},key?{key}:{})});
+const P=(id,name,xp,key)=>({action:'sync',player:Object.assign({id,name,klass:'1A',level:1,xp,rank:'x',stars:0,questsCleared:0,answered:0,correct:0,accuracy:0,bossWins:0,finalClear:0,examExcel:0,examWord:0},key?{key:K(key)}:{})});
+function K(k){return k+'0000000000000000'}
 const out=[];const t=(n,ok)=>out.push((ok?'OK  ':'NG  ')+n);
 // 古い シート（keyHash の 列が 無い）に 既存の 行が ある 状態から 始める
 sheets.Players=mkSheet('Players');sheets.Players.appendRow(["id","name","klass","level","xp","rank","stars","questsCleared","answered","correct","accuracy","bossWins","finalClear","examExcel","examWord","updatedAt","examFe","course","examFeB","avatar","jobLv"]);
@@ -30,14 +31,16 @@ r=post(P('old1','わるい',9999));t('古い 行（合言葉なし）でも、�
 r=post(P('old1','わるい',9999,'other'));t('古い 行（合言葉なし）は、合言葉つきでも 取れない（legacy row・書きかえない）',r.ok===false&&r.error==='legacy row'&&xp('old1')===100);
 r=post(P('old1','わるい',9999,'other'));t('何度 送っても 古い 行は そのまま（合言葉も おぼえない）',r.ok===false&&xp('old1')===100&&!sheets.Players.rows.find(r=>r[0]==='old1')[21]);
 r=post({action:'sync',player:Object.assign(P('x',1,1,'k').player,{id:12345})});t('id が 文字列で なければ ことわる',r.ok===false&&r.error==='bad id');
+r=post({action:'sync',player:Object.assign(P('a','わるい',9999).player,{key:[]})});t('合言葉が 文字列で なければ（空の 配列など）ことわる',r.ok===false&&r.error==='missing key'&&xp('a')===20);
+r=post(P('z','z',1,'short').player.key?{action:'sync',player:Object.assign(P('z','z',1).player,{key:'short'})}:null);t('短すぎる 合言葉は ことわる',r.ok===false&&r.error==='missing key');
 lockState.flushedWhileHeld=false;post(P('a','あ',20,'keyA'));t('ロックを 返す 前に シートへ 出しきる（flush）',lockState.flushedWhileHeld===true);
 const hdr=sheets.Players.rows[0];t('見出しに keyHash が 足される（既存の 列の 順は そのまま）',hdr[21]==='keyHash'&&hdr[0]==='id'&&hdr[20]==='jobLv');
 t('シートに 合言葉そのものは 無い',!JSON.stringify(sheets.Players.rows).includes('keyA')&&/^[0-9a-f]{64}$/.test(sheets.Players.rows.find(r=>r[0]==='a')[21]));
-r=post({action:'getRanking',playerId:'a',playerKey:'keyA'});
+r=post({action:'getRanking',playerId:'a',playerKey:K('keyA')});
 t('ランキングに id が 入らない',r.ok&&r.ranking.length===2&&r.ranking.every(x=>!('id' in x))&&!JSON.stringify(r).includes('old1'));
 t('自分の 行にだけ me が 付く（id と 合言葉の 両方が 合う）',r.ranking.filter(x=>x.me).length===1&&r.ranking.find(x=>x.me).name==='あ');
 r=post({action:'getRanking',playerId:'a'});t('id を 名乗るだけでは me は 付かない',r.ok&&r.ranking.every(x=>x.me===false));
-r=post({action:'getRanking',playerId:'a',playerKey:'keyB'});t('合言葉が ちがえば me は 付かない',r.ok&&r.ranking.every(x=>x.me===false));
+r=post({action:'getRanking',playerId:'a',playerKey:K('keyB')});t('合言葉が ちがえば me は 付かない',r.ok&&r.ranking.every(x=>x.me===false));
 // 式の 入りこみ：名前・クラス・コースに 式を 入れても、文字として（先頭に ' を 付けて）入る
 post(P('f','=IMPORTRANGE("x","A1")',5,'keyF'));let fr=sheets.Players.rows.find(r=>r[0]==='f');
 t('名前の 式は 先頭に \' を 付けて 文字として 入る',fr&&fr[1]==="'=IMPORTRANGE(\"x\",\"A1\")");

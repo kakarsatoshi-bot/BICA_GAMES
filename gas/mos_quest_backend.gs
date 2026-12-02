@@ -77,7 +77,8 @@ function handleSync(player) {
    * 文字列 以外（数など）は ことわる（確かめる 値・さがす 値・書く 値を 同じ ものに する） */
   if (typeof player.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(player.id)) return jsonResponse({ ok: false, error: "bad id" });
   /* 合言葉の 無い 送信は ことわる（v3.15〜）。合言葉の 無い 古い 版から、まだ 合言葉を おぼえて いない 行を 書きかえられないように する */
-  if (!player.key) return jsonResponse({ ok: false, error: "missing key" });
+  /* 合言葉は ゲームが 作る 16〜200 文字の 文字列だけを 受ける（空に なる 値・文字列 以外は ことわる） */
+  if (!validKey_(player.key)) return jsonResponse({ ok: false, error: "missing key" });
 
   /* 読む→確かめる→書く の あいだに ほかの 送信が 割りこまないように、1 つずつ 処理する */
   var lock = LockService.getScriptLock();
@@ -138,7 +139,7 @@ function handleSyncLocked_(player) {
    * まだ 合言葉を おぼえて いない 古い 行は、だれの ものか 確かめられないので 書きかえない（"legacy row"）。
    * ゲームは この 返事を 受けると 新しい id で 送り直す（成績は 端末の セーブに あるので 失われない。古い 行は 先生が 消す）。 */
   var keyCol = header.indexOf("keyHash");
-  var given = hashKey_(String(player.key).slice(0, 200));
+  var given = hashKey_(player.key);
   var stored = rowIndex > 0 ? String(data[rowIndex - 1][keyCol] || "") : "";
   if (rowIndex > 0 && !stored) return jsonResponse({ ok: false, error: "legacy row" });
   if (stored && stored !== given) return jsonResponse({ ok: false, error: "key mismatch" });
@@ -160,6 +161,11 @@ function handleSyncLocked_(player) {
     sheet.appendRow(row);
   }
   return jsonResponse({ ok: true });
+}
+
+/* 合言葉の 形：16〜200 文字の 英数字の 文字列（ゲームは 32 文字の 16進を 作る） */
+function validKey_(k) {
+  return typeof k === "string" && /^[A-Za-z0-9]{16,200}$/.test(k);
 }
 
 /* 合言葉を SHA-256 の 16進文字列に する（シートには これだけを 置く） */
@@ -189,7 +195,7 @@ function handleGetRanking(playerId, playerKey) {
   var playersSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_PLAYERS);
   if (!playersSheet) return jsonResponse({ ok: true, ranking: [] });
 
-  var myKeyHash = playerKey ? hashKey_(String(playerKey).slice(0, 200)) : "";
+  var myKeyHash = validKey_(playerKey) ? hashKey_(playerKey) : "";
   return jsonResponse({ ok: true, ranking: getSortedRankingRows_(playersSheet, playerId, myKeyHash) });
 }
 
