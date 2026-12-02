@@ -33,13 +33,13 @@ var Api = (function () {
 
   /* クラス全員のランキングを取得する（read API）。
    * onDone(null) は「未設定」または「通信エラー」を表す。 */
-  /* playerId：自分の id。サーバーが「自分の 行」に me: true を 付けて 返す（一覧に ほかの 人の id は 入らない） */
-  function getRanking(onDone, playerId) {
+  /* playerId：自分の id。playerKey：この 端末の 合言葉。サーバーは 両方が 合う 行にだけ me: true を 付けて 返す（一覧に ほかの 人の id は 入らない） */
+  function getRanking(onDone, playerId, playerKey) {
     if (!enabled()) { if (onDone) onDone(null); return; }
     fetch(GAME_CONFIG.SYNC_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "getRanking", apiKey: GAME_CONFIG.API_KEY || "", playerId: playerId || "" })
+      body: JSON.stringify({ action: "getRanking", apiKey: GAME_CONFIG.API_KEY || "", playerId: playerId || "", playerKey: playerKey || "" })
     })
       .then(function (res) { return res.json(); })
       .then(function (data) { if (onDone) onDone(data && data.ok ? data.ranking : null); })
