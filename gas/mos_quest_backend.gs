@@ -73,8 +73,9 @@ function getOrCreateSheet(name, headerRow) {
  * ======================================================= */
 function handleSync(player) {
   if (!player || !player.id) return jsonResponse({ ok: false, error: "missing player" });
-  /* id は ゲームが 作る 英数字の 文字列だけを 受ける（式や 長い 文字列を シートに 入れない） */
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(String(player.id))) return jsonResponse({ ok: false, error: "bad id" });
+  /* id は ゲームが 作る 英数字の 文字列だけを 受ける（式や 長い 文字列を シートに 入れない）。
+   * 文字列 以外（数など）は ことわる（確かめる 値・さがす 値・書く 値を 同じ ものに する） */
+  if (typeof player.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(player.id)) return jsonResponse({ ok: false, error: "bad id" });
   /* 合言葉の 無い 送信は ことわる（v3.15〜）。合言葉の 無い 古い 版から、まだ 合言葉を おぼえて いない 行を 書きかえられないように する */
   if (!player.key) return jsonResponse({ ok: false, error: "missing key" });
 
@@ -88,7 +89,8 @@ function handleSync(player) {
   try {
     return handleSyncLocked_(player);
   } finally {
-    lock.releaseLock();
+    /* 書いた 内容を シートへ 出しきってから ロックを 返す（次の 送信が 古い 内容を 読まないように） */
+    try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
   }
 }
 
@@ -132,10 +134,13 @@ function handleSyncLocked_(player) {
 
   /* 上書きの 関所（v3.14〜）：行には、さいしょに 合言葉を 送ってきた 端末の 合言葉（ハッシュ）を おぼえる。
    * おぼえた あとは、同じ 合言葉を 持つ 端末だけが その 行を 書きかえられる（id を 知っているだけでは 書きかえられない）。
-   * （v3.15〜）合言葉の 無い 送信は handleSync の 入口で ことわる。まだ 合言葉を おぼえて いない 古い 行は、さいしょに 合言葉を 送ってきた 端末の ものに なる。 */
+   * （v3.15〜）合言葉の 無い 送信は handleSync の 入口で ことわる。
+   * まだ 合言葉を おぼえて いない 古い 行は、だれの ものか 確かめられないので 書きかえない（"legacy row"）。
+   * ゲームは この 返事を 受けると 新しい id で 送り直す（成績は 端末の セーブに あるので 失われない。古い 行は 先生が 消す）。 */
   var keyCol = header.indexOf("keyHash");
   var given = hashKey_(String(player.key).slice(0, 200));
   var stored = rowIndex > 0 ? String(data[rowIndex - 1][keyCol] || "") : "";
+  if (rowIndex > 0 && !stored) return jsonResponse({ ok: false, error: "legacy row" });
   if (stored && stored !== given) return jsonResponse({ ok: false, error: "key mismatch" });
 
   /* 文字の 項目は safeText_、数の 項目は safeNum_ を 通す（名前などに 式を 入れて シートの ほかの セルを 読ませない） */

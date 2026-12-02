@@ -18,7 +18,8 @@ var Api = (function () {
     return !!(GAME_CONFIG.SYNC_URL && GAME_CONFIG.SYNC_URL.indexOf("http") === 0);
   }
 
-  /* プレイヤーの成績をサーバーへ送信（結果を待たない fire-and-forget） */
+  /* プレイヤーの成績をサーバーへ送信（結果を待たない fire-and-forget）。
+   * onDone(届いたか, サーバーの返事)。返事の error（"legacy row" など）を ゲームが 見て 送り直す（js/game.js の syncNow） */
   function syncProfile(payload, onDone) {
     if (!enabled()) { if (onDone) onDone(false); return; }
     fetch(GAME_CONFIG.SYNC_URL, {
@@ -27,8 +28,8 @@ var Api = (function () {
       body: JSON.stringify({ action: "sync", apiKey: GAME_CONFIG.API_KEY || "", player: payload })
     })
       .then(function (res) { return res.json(); })
-      .then(function () { if (onDone) onDone(true); })
-      .catch(function () { if (onDone) onDone(false); });
+      .then(function (data) { if (onDone) onDone(true, data || null); })
+      .catch(function () { if (onDone) onDone(false, null); });
   }
 
   /* クラス全員のランキングを取得する（read API）。

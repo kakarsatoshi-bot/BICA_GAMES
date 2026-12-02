@@ -343,8 +343,18 @@ function syncNow() {
     examFeB: save.exams && save.exams.fe_b ? save.exams.fe_b.best : 0,   // 基本情報 科目B の模試（GAS の列は末尾の examFeB）
     avatar: avatarCode(),               // ランキングに出す アバター（GAS の列 avatar。v3.1〜）
     jobLv: save.avatar ? jobLevel(save.job) : 0
+  }, function (ok, res) {
+    /* （v3.15〜）サーバーが「合言葉を おぼえて いない 古い 行」（legacy row）か「ほかの 端末の 行」（key mismatch）と 返したら、
+     * この 端末は その 行を 使えない。新しい id に して 1 回だけ 送り直す（成績は セーブに あるので 失われない）。 */
+    if (!ok || !res || (res.error !== "legacy row" && res.error !== "key mismatch") || syncIdRenewed) return;
+    syncIdRenewed = true;
+    var oldId = save.player.id;
+    save.player.id = uid();
+    if (!persist()) { save.player.id = oldId; return; }
+    syncNow();
   });
 }
+var syncIdRenewed = false;   // 新しい id での 送り直しは、ページを 開いて いる あいだ 1 回だけ
 /* ランキングに出す アバターを、短い文字列にする（英数字と _ だけの key を「.」で つなぐ）。
  * かみがた.かみの色.はだ.め.しょくぎょう.ぶき.いろちがい.セットの光 */
 function avatarCode() {

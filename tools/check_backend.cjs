@@ -10,7 +10,7 @@ function mkSheet(name){const rows=[];return {name,rows,
  getRange(row,col,nr,nc){return {setValues(v){for(let i=0;i<nr;i++){rows[row-1+i]=rows[row-1+i]||[];for(let j=0;j<nc;j++)rows[row-1+i][col-1+j]=v[i][j]}return this},setFontWeight(){return this},setBackground(){return this}}}}}
 const ctx={PropertiesService:{getScriptProperties:()=>({getProperty:()=> 'K'})},
  ContentService:{MimeType:{JSON:'json'},createTextOutput:s=>({setMimeType:()=>JSON.parse(s)})},
- SpreadsheetApp:{getActiveSpreadsheet:()=>({getSheetByName:n=>sheets[n]||null,insertSheet:n=>(sheets[n]=mkSheet(n))})},
+ SpreadsheetApp:{getActiveSpreadsheet:()=>({getSheetByName:n=>sheets[n]||null,insertSheet:n=>(sheets[n]=mkSheet(n))}),flush(){lockState.flushedWhileHeld=lockState.held}},
  Utilities:{DigestAlgorithm:{SHA_256:1},Charset:{UTF_8:1},computeDigest:(a,s)=>[...crypto.createHash('sha256').update(s,'utf8').digest()].map(b=>b>127?b-256:b)},
  LockService:{getScriptLock:()=>({waitLock(){lockState.waits++;if(lockState.held)throw new Error('busy');lockState.held=true},releaseLock(){lockState.held=false;lockState.releases++}})}};
 const lockState={held:false,waits:0,releases:0};
@@ -27,9 +27,10 @@ t('同じ 合言葉なら 上書きできる',post(P('a','あ',20,'keyA')).ok===
 let r=post(P('a','わるい',9999,'keyB'));t('ちがう 合言葉の 上書きは ことわる',r.ok===false&&r.error==='key mismatch'&&xp('a')===20);
 r=post(P('a','わるい',9999));t('合言葉なしの 上書きも ことわる',r.ok===false&&xp('a')===20);
 r=post(P('old1','わるい',9999));t('古い 行（合言葉なし）でも、合言葉なしの 送信は ことわる（v3.15〜）',r.ok===false&&r.error==='missing key'&&xp('old1')===100);
-t('古い 行は、新しい 版が 合言葉を 送ると おぼえる',post(P('old1','ふるい',120,'keyOld')).ok===true&&xp('old1')===120);
-r=post(P('old1','わるい',9999,'other'));t('おぼえた あとは、ちがう 合言葉を ことわる',r.ok===false&&xp('old1')===120);
-r=post(P('old1','わるい',9999));t('おぼえた あとは、合言葉なしも ことわる',r.ok===false&&xp('old1')===120);
+r=post(P('old1','わるい',9999,'other'));t('古い 行（合言葉なし）は、合言葉つきでも 取れない（legacy row・書きかえない）',r.ok===false&&r.error==='legacy row'&&xp('old1')===100);
+r=post(P('old1','わるい',9999,'other'));t('何度 送っても 古い 行は そのまま（合言葉も おぼえない）',r.ok===false&&xp('old1')===100&&!sheets.Players.rows.find(r=>r[0]==='old1')[21]);
+r=post({action:'sync',player:Object.assign(P('x',1,1,'k').player,{id:12345})});t('id が 文字列で なければ ことわる',r.ok===false&&r.error==='bad id');
+lockState.flushedWhileHeld=false;post(P('a','あ',20,'keyA'));t('ロックを 返す 前に シートへ 出しきる（flush）',lockState.flushedWhileHeld===true);
 const hdr=sheets.Players.rows[0];t('見出しに keyHash が 足される（既存の 列の 順は そのまま）',hdr[21]==='keyHash'&&hdr[0]==='id'&&hdr[20]==='jobLv');
 t('シートに 合言葉そのものは 無い',!JSON.stringify(sheets.Players.rows).includes('keyA')&&/^[0-9a-f]{64}$/.test(sheets.Players.rows.find(r=>r[0]==='a')[21]));
 r=post({action:'getRanking',playerId:'a',playerKey:'keyA'});
