@@ -204,13 +204,16 @@ var persistWarned = false;
 function persist() {
   /* プライベートブラウズや容量いっぱいの端末では保存に失敗することがある。
    * そのときもゲームは止めず、いちどだけ知らせる（その回の記録は、閉じると残らない）。 */
+  /* 保存できたら true、できなかったら false を 返す（合言葉を 作る ときに 使う。playerKey） */
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    return true;
   } catch (e) {
     if (!persistWarned) {
       persistWarned = true;
       setTimeout(function () { toast("この たんまつでは きろくを ほぞんできないみたい…（とじると きえます）"); }, 0);
     }
+    return false;
   }
 }
 /* 新しく足した項目が無ければ初期値を入れる（旧セーブとの後方互換。新規セーブにも同じものを通す）。
@@ -296,6 +299,8 @@ function clearedCount() {
 /* ---------- サーバー同期 ---------- */
 /* 成績の 行を 書きかえてよい 端末の 合言葉。この 端末の セーブにだけ 置き、成績と いっしょに 送る。
  * サーバーは さいしょに 届いた 合言葉を その 行に おぼえ、ちがう 合言葉からの 上書きを ことわる（gas/mos_quest_backend.gs の handleSync）。 */
+/* （v3.15〜）合言葉は 推測できない 乱数（crypto）でしか 作らない。作れない 端末・保存できない 端末では 作らず ""（送信しない）。
+ * 保存できない まま 送ると、サーバーが おぼえた 合言葉を この 端末が 次に 持って いない ので、その 生徒の 行が 使えなく なる ため。 */
 function playerKey() {
   if (!save.player.key) {
     var out = "", i;
@@ -304,19 +309,21 @@ function playerKey() {
       window.crypto.getRandomValues(a);
       for (i = 0; i < a.length; i++) out += ("0" + a[i].toString(16)).slice(-2);
     } catch (e) {
-      for (i = 0; i < 32; i++) out += Math.floor(Math.random() * 16).toString(16);
+      return "";
     }
     save.player.key = out;
-    persist();
+    if (!persist()) { delete save.player.key; return ""; }
   }
   return save.player.key;
 }
 function syncNow() {
   if (!save) return;
+  var key = playerKey();
+  if (!key) return;   // 合言葉が 無ければ 送らない（サーバーも 合言葉の 無い 送信を ことわる）
   var li = levelInfo(save.xp);
   Api.syncProfile({
     id: save.player.id,
-    key: playerKey(),
+    key: key,
     name: save.player.name,
     klass: save.player.klass,
     level: li.level,
@@ -336,8 +343,18 @@ function syncNow() {
     examFeB: save.exams && save.exams.fe_b ? save.exams.fe_b.best : 0,   // 基本情報 科目B の模試（GAS の列は末尾の examFeB）
     avatar: avatarCode(),               // ランキングに出す アバター（GAS の列 avatar。v3.1〜）
     jobLv: save.avatar ? jobLevel(save.job) : 0
+  }, function (ok, res) {
+    /* （v3.15〜）サーバーが「合言葉を おぼえて いない 古い 行」（legacy row）か「ほかの 端末の 行」（key mismatch）と 返したら、
+     * この 端末は その 行を 使えない。新しい id に して 1 回だけ 送り直す（成績は セーブに あるので 失われない）。 */
+    if (!ok || !res || (res.error !== "legacy row" && res.error !== "key mismatch") || syncIdRenewed) return;
+    syncIdRenewed = true;
+    var oldId = save.player.id;
+    save.player.id = uid();
+    if (!persist()) { save.player.id = oldId; return; }
+    syncNow();
   });
 }
+var syncIdRenewed = false;   // 新しい id での 送り直しは、ページを 開いて いる あいだ 1 回だけ
 /* ランキングに出す アバターを、短い文字列にする（英数字と _ だけの key を「.」で つなぐ）。
  * かみがた.かみの色.はだ.め.しょくぎょう.ぶき.いろちがい.セットの光 */
 function avatarCode() {
@@ -4067,7 +4084,7 @@ function openRanking() {
       row.appendChild(info);
       box.appendChild(row);
     });
-  }, save.player.id);
+  }, save.player.id, save.player.key || "");
 }
 
 /* =========================================================

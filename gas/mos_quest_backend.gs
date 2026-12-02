@@ -41,7 +41,7 @@ function doPost(e) {
 
   switch (body.action) {
     case "sync": return handleSync(body.player);
-    case "getRanking": return handleGetRanking(body.playerId);
+    case "getRanking": return handleGetRanking(body.playerId, body.playerKey);
     case "feedback": return handleFeedback(body.feedback);
     case "gradePractical": return handleGradePractical(body.practical);
     default: return jsonResponse({ ok: false, error: "unknown action" });
@@ -73,6 +73,41 @@ function getOrCreateSheet(name, headerRow) {
  * ======================================================= */
 function handleSync(player) {
   if (!player || !player.id) return jsonResponse({ ok: false, error: "missing player" });
+  /* id は ゲームが 作る 英数字の 文字列だけを 受ける（式や 長い 文字列を シートに 入れない）。
+   * 文字列 以外（数など）は ことわる（確かめる 値・さがす 値・書く 値を 同じ ものに する） */
+  if (typeof player.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(player.id)) return jsonResponse({ ok: false, error: "bad id" });
+  /* 合言葉の 無い 送信は ことわる（v3.15〜）。合言葉の 無い 古い 版から、まだ 合言葉を おぼえて いない 行を 書きかえられないように する */
+  /* 合言葉は ゲームが 作る 16〜200 文字の 文字列だけを 受ける（空に なる 値・文字列 以外は ことわる） */
+  if (!validKey_(player.key)) return jsonResponse({ ok: false, error: "missing key" });
+
+  /* 読む→確かめる→書く の あいだに ほかの 送信が 割りこまないように、1 つずつ 処理する */
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+  } catch (err) {
+    return jsonResponse({ ok: false, error: "busy" });
+  }
+  try {
+    return handleSyncLocked_(player);
+  } finally {
+    /* 書いた 内容を シートへ 出しきってから ロックを 返す（次の 送信が 古い 内容を 読まないように） */
+    try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
+  }
+}
+
+/* シートに 入れる 文字列：先頭が = + - @ や 制御文字だと 式として 計算されるので、先頭に ' を 付けて 文字として 入れる。長さも 切る */
+function safeText_(v, max) {
+  var s = String(v === undefined || v === null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, "").slice(0, max || 100);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+/* シートに 入れる 数：数に できない ものは 0 */
+function safeNum_(v) {
+  var n = Number(v);
+  return isFinite(n) ? n : 0;
+}
+
+function handleSyncLocked_(player) {
 
   var header = [
     "id", "name", "klass", "level", "xp", "rank", "stars", "questsCleared",
@@ -100,18 +135,22 @@ function handleSync(player) {
 
   /* 上書きの 関所（v3.14〜）：行には、さいしょに 合言葉を 送ってきた 端末の 合言葉（ハッシュ）を おぼえる。
    * おぼえた あとは、同じ 合言葉を 持つ 端末だけが その 行を 書きかえられる（id を 知っているだけでは 書きかえられない）。
-   * 合言葉の 無い 古い 版の ゲームは、まだ 合言葉を おぼえて いない 行だけ 書きかえられる（次に 新しい 版で 送った ときに おぼえる）。 */
+   * （v3.15〜）合言葉の 無い 送信は handleSync の 入口で ことわる。
+   * まだ 合言葉を おぼえて いない 古い 行は、だれの ものか 確かめられないので 書きかえない（"legacy row"）。
+   * ゲームは この 返事を 受けると 新しい id で 送り直す（成績は 端末の セーブに あるので 失われない。古い 行は 先生が 消す）。 */
   var keyCol = header.indexOf("keyHash");
-  var given = player.key ? hashKey_(String(player.key).slice(0, 200)) : "";
+  var given = hashKey_(player.key);
   var stored = rowIndex > 0 ? String(data[rowIndex - 1][keyCol] || "") : "";
+  if (rowIndex > 0 && !stored) return jsonResponse({ ok: false, error: "legacy row" });
   if (stored && stored !== given) return jsonResponse({ ok: false, error: "key mismatch" });
 
+  /* 文字の 項目は safeText_、数の 項目は safeNum_ を 通す（名前などに 式を 入れて シートの ほかの セルを 読ませない） */
   var row = [
-    player.id, player.name, player.klass, player.level, player.xp, player.rank,
-    player.stars, player.questsCleared, player.answered, player.correct, player.accuracy,
-    player.bossWins, player.finalClear, player.examExcel, player.examWord, new Date(),
-    player.examFe || 0, player.course || "",
-    player.examFeB || 0,
+    String(player.id), safeText_(player.name, 40), safeText_(player.klass, 40), safeNum_(player.level), safeNum_(player.xp), safeText_(player.rank, 40),
+    safeNum_(player.stars), safeNum_(player.questsCleared), safeNum_(player.answered), safeNum_(player.correct), safeNum_(player.accuracy),
+    safeNum_(player.bossWins), safeNum_(player.finalClear), safeNum_(player.examExcel), safeNum_(player.examWord), new Date(),
+    safeNum_(player.examFe), safeText_(player.course, 20),
+    safeNum_(player.examFeB),
     cleanAvatar_(player.avatar), Math.max(0, Math.min(99, Number(player.jobLv) || 0)),
     stored || given
   ];
@@ -122,6 +161,11 @@ function handleSync(player) {
     sheet.appendRow(row);
   }
   return jsonResponse({ ok: true });
+}
+
+/* 合言葉の 形：16〜200 文字の 英数字の 文字列（ゲームは 32 文字の 16進を 作る） */
+function validKey_(k) {
+  return typeof k === "string" && /^[A-Za-z0-9]{16,200}$/.test(k);
 }
 
 /* 合言葉を SHA-256 の 16進文字列に する（シートには これだけを 置く） */
@@ -145,17 +189,19 @@ function cleanAvatar_(v) {
  *    生徒ID・正答数など、発表に不要な内部情報は返さない。
  *    （v3.14〜）id は 返さない。「自分の 行」の しるしは、たずねてきた 人の id（playerId）と 合う 行に me: true を 付けて 返す。
  *    id を 返すと、それを 使って ほかの 生徒の 成績を 書きかえられて しまう ため。
+ *    （v3.15〜）me は、id に 加えて 合言葉（playerKey）の ハッシュが その 行の keyHash と 合う ときだけ 付ける（id を 名乗るだけでは 付かない）。
  * ======================================================= */
-function handleGetRanking(playerId) {
+function handleGetRanking(playerId, playerKey) {
   var playersSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_PLAYERS);
   if (!playersSheet) return jsonResponse({ ok: true, ranking: [] });
 
-  return jsonResponse({ ok: true, ranking: getSortedRankingRows_(playersSheet, playerId) });
+  var myKeyHash = validKey_(playerKey) ? hashKey_(playerKey) : "";
+  return jsonResponse({ ok: true, ranking: getSortedRankingRows_(playersSheet, playerId, myKeyHash) });
 }
 
 /* Playersシートを読み、レベル→XPの順で並べ替えた「発表用の項目だけ」の配列を返す。
  * generateRankingPdf() と handleGetRanking() の両方から使う共通ロジック。 */
-function getSortedRankingRows_(playersSheet, myId) {
+function getSortedRankingRows_(playersSheet, myId, myKeyHash) {
   var data = playersSheet.getDataRange().getValues();
   var header = data[0];
   var colIndex = {};
@@ -172,7 +218,7 @@ function getSortedRankingRows_(playersSheet, myId) {
     var accuracy = r[colIndex.accuracy];
     return {
       rank: i + 1,
-      me: !!myId && r[colIndex.id] === myId,
+      me: !!myId && !!myKeyHash && colIndex.keyHash !== undefined && r[colIndex.id] === myId && String(r[colIndex.keyHash] || "") === myKeyHash,
       name: r[colIndex.name],
       klass: r[colIndex.klass],
       level: r[colIndex.level],
@@ -226,7 +272,7 @@ function generateRankingPdf() {
 
   rows.forEach(function (r) {
     rankingSheet.appendRow([
-      r.rank, r.name, r.klass, r.level, r.xp, r.stars, r.questsCleared,
+      r.rank, safeText_(r.name, 40), safeText_(r.klass, 40), r.level, r.xp, r.stars, r.questsCleared,
       (typeof r.accuracy === "number") ? r.accuracy + "%" : r.accuracy
     ]);
   });
@@ -269,7 +315,8 @@ function exportSheetAsPdf(ss, sheet) {
 function handleFeedback(fb) {
   if (!fb) return jsonResponse({ ok: false, error: "missing feedback" });
   var sheet = getOrCreateSheet(SHEET_FEEDBACK, ["受信日時", "なまえ", "クラス", "内容", "送った画面"]);
-  sheet.appendRow([new Date(), fb.name || "", fb.klass || "", fb.text || "", fb.place || ""]);
+  /* 文字は safeText_ を 通す（式として 計算させない。先生が シートを 開いた ときに 外へ 情報を 送る 式を 入れられないように） */
+  sheet.appendRow([new Date(), safeText_(fb.name, 40), safeText_(fb.klass, 40), safeText_(fb.text, 2000), safeText_(fb.place, 100)]);
   return jsonResponse({ ok: true });
 }
 
@@ -342,8 +389,8 @@ function logPracticalResult(practical, score, maxScore, pass) {
   var sheet = getOrCreateSheet(SHEET_PRACTICAL,
     ["日時", "生徒ID", "なまえ", "クラス", "課題ID", "ファイル名", "スコア", "満点", "合格"]);
   sheet.appendRow([
-    new Date(), practical.studentId || "", practical.name || "", practical.klass || "",
-    practical.practicalId, practical.filename || "", score, maxScore, pass ? "○" : "×"
+    new Date(), safeText_(practical.studentId, 64), safeText_(practical.name, 40), safeText_(practical.klass, 40),
+    safeText_(practical.practicalId, 20), safeText_(practical.filename, 200), score, maxScore, pass ? "○" : "×"
   ]);
 }
 
